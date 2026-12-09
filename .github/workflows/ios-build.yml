@@ -9,6 +9,9 @@ on:
     paths:
       - "ios/**"
       - ".github/workflows/ios-build.yml"
+concurrency:
+  group: origin-chat-ios-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: macos-15-intel
