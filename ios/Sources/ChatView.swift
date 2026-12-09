@@ -316,9 +316,30 @@ struct ChatView: View {
     }
 
     private var searchView: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 25))
+        VStack(spacing: 18) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("チャットを検索", text: $searchText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.tertiary)
+                    }
+                    .accessibilityLabel("検索文字を消去")
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 12)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 13))
+
+            Spacer()
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.system(size: 27))
                 .foregroundStyle(.secondary)
             Text("検索できる履歴はまだありません")
                 .font(.headline)
@@ -327,7 +348,9 @@ struct ChatView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 28)
+            Spacer()
         }
+        .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("チャットを検索")
         .navigationBarTitleDisplayMode(.inline)
