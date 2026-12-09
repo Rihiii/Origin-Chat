@@ -1,4 +1,4 @@
-name: ORIGIN Chat iOS Build Check
+name: ORIGIN Chat iOS Build and Unsigned IPA
 on:
   workflow_dispatch:
   push:
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
@@ -26,3 +26,30 @@ jobs:
       - name: Build iOS Simulator app
         working-directory: ios
         run: xcodebuild -project OriginChat.xcodeproj -scheme OriginChat -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Build unsigned iOS device app
+        working-directory: ios
+        run: |
+          xcodebuild -project OriginChat.xcodeproj \
+            -scheme OriginChat \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DeviceDerivedData \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Package unsigned IPA
+        working-directory: ios
+        run: |
+          APP_PATH="build/DeviceDerivedData/Build/Products/Release-iphoneos/OriginChat.app"
+          test -d "$APP_PATH"
+          mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa
+          /usr/bin/zip -qry ../../ORIGIN-Chat-unsigned.ipa Payload
+          test -s ../../ORIGIN-Chat-unsigned.ipa
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ORIGIN-Chat-unsigned-IPA
+          path: ios/ORIGIN-Chat-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
