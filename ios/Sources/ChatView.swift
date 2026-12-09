@@ -283,9 +283,8 @@ struct ChatView: View {
                     Label("新しいチャット", systemImage: "square.and.pencil")
                 }
 
-                Button {
-                    showSidebar = false
-                    showSettings = false
+                NavigationLink {
+                    searchView
                 } label: {
                     Label("チャットを検索", systemImage: "magnifyingglass")
                 }
@@ -314,6 +313,24 @@ struct ChatView: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private var searchView: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 25))
+                .foregroundStyle(.secondary)
+            Text("検索できる履歴はまだありません")
+                .font(.headline)
+            Text("このプレビューでは会話履歴を保存していません。履歴保存と検索は後の段階で実装します。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 28)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle("チャットを検索")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private var settingsSheet: some View {
