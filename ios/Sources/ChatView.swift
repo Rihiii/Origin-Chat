@@ -47,6 +47,11 @@ private struct CompletionResponse: Decodable {
     let choices: [Choice]
 }
 
+private struct ModelsResponse: Decodable {
+    struct ModelInfo: Decodable { let id: String }
+    let data: [ModelInfo]
+}
+
 private struct APIErrorResponse: Decodable {
     let detail: String?
 }
@@ -141,6 +146,15 @@ struct ChatView: View {
                 composerExpanded = focused
             }
         }
+        .onAppear {
+            Task { await refreshAvailableModels() }
+        }
+        .onChange(of: apiBaseURL) { _, _ in
+            Task { await refreshAvailableModels() }
+        }
+        .onChange(of: apiKey) { _, _ in
+            Task { await refreshAvailableModels() }
+        }
     }
 
     private var header: some View {
@@ -158,12 +172,15 @@ struct ChatView: View {
                     Button {
                         withAnimation(.easeInOut(duration: 0.18)) { model = item }
                     } label: {
+                        let available = availableModelIDs.contains(item.rawValue)
+                        let title = available ? item.title : "\(item.title)（未接続）"
                         if model == item {
-                            Label(item.title, systemImage: "checkmark")
+                            Label(title, systemImage: "checkmark")
                         } else {
-                            Text(item.title)
+                            Text(title)
                         }
                     }
+                    .disabled(!availableModelIDs.contains(item.rawValue))
                 }
             } label: {
                 HStack(spacing: 6) {
@@ -460,6 +477,36 @@ struct ChatView: View {
             } catch {
                 apiError = error.localizedDescription
             }
+        }
+    }
+
+    @MainActor
+    private func refreshAvailableModels() async {
+        let base = apiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !base.isEmpty, !apiKey.isEmpty,
+              let url = URL(string: base + "/v1/models") else {
+            availableModelIDs = []
+            return
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 20
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200...299).contains(http.statusCode) else {
+                availableModelIDs = []
+                return
+            }
+            let result = try JSONDecoder().decode(ModelsResponse.self, from: data)
+            availableModelIDs = Set(result.data.map(\.id))
+            if !availableModelIDs.contains(model.rawValue) {
+                model = .architect
+            }
+        } catch {
+            availableModelIDs = []
         }
     }
 
