@@ -1,21 +1,104 @@
 import SwiftUI
+import Security
+
+private enum OriginModel: String, CaseIterable, Identifiable {
+    case architect = "origin-architect"
+    case oracle = "origin-oracle"
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .architect: return "Origin Architect"
+        case .oracle: return "Origin Oracle"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .architect: return "プログラミング・設計に特化"
+        case .oracle: return "会話・長文・深い分析に特化"
+        }
+    }
+}
 
 private struct ChatMessage: Identifiable {
     let id = UUID()
-    let text: String
+    let role: String
+    var content: String
+}
+
+private struct CompletionRequest: Encodable {
+    let model: String
+    let messages: [CompletionMessage]
+    let max_tokens: Int
+    let temperature: Double
+    let stream: Bool
+}
+
+private struct CompletionMessage: Encodable {
+    let role: String
+    let content: String
+}
+
+private struct CompletionResponse: Decodable {
+    struct Choice: Decodable {
+        struct Message: Decodable { let content: String }
+        let message: Message
+    }
+    let choices: [Choice]
+}
+
+private struct APIErrorResponse: Decodable {
+    let detail: String?
+}
+
+private enum APIKeychain {
+    private static let service = "app.origin.chat"
+    private static let account = "origin-api-key"
+
+    static func read() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let value = String(data: data, encoding: .utf8) else { return "" }
+        return value
+    }
+
+    static func save(_ value: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard !value.isEmpty,
+              let data = value.data(using: .utf8) else { return }
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
 }
 
 struct ChatView: View {
+    @AppStorage("origin.api.baseURL") private var apiBaseURL = ""
+    @State private var apiKey = APIKeychain.read()
     @State private var draft = ""
     @State private var messages: [ChatMessage] = []
+    @State private var model: OriginModel = .architect
     @State private var composerExpanded = false
+    @State private var isSending = false
     @State private var showSidebar = false
-    @State private var showModelPicker = false
+    @State private var showSettings = false
     @State private var showAttachmentMenu = false
     @State private var showVoiceNotice = false
-    @State private var showSettings = false
-    @State private var searchText = ""
-    @State private var model = "Origin Architect"
+    @State private var apiError: String?
     @FocusState private var inputFocused: Bool
 
     private let pageBackground = Color(red: 0.055, green: 0.058, blue: 0.07)
@@ -26,17 +109,14 @@ struct ChatView: View {
             VStack(spacing: 0) {
                 header
                 conversation
-                composer
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            composer
+        }
         .sheet(isPresented: $showSidebar) { sidebar }
-        .sheet(isPresented: $showSettings) { settingsSheet }
-        .confirmationDialog("モデルを選択", isPresented: $showModelPicker, titleVisibility: .visible) {
-            Button("Origin Architect") { model = "Origin Architect" }
-            Button("Origin Oracle（準備中）") {}
-            Button("キャンセル", role: .cancel) {}
-        } message: {
-            Text("現在は画面プレビュー用のモデル選択です。")
+        .sheet(isPresented: $showSettings) {
+            APISettingsView(baseURL: $apiBaseURL, apiKey: $apiKey)
         }
         .confirmationDialog("添付", isPresented: $showAttachmentMenu, titleVisibility: .visible) {
             Button("写真ライブラリ（準備中）") {}
@@ -46,33 +126,53 @@ struct ChatView: View {
         .alert("音声入力", isPresented: $showVoiceNotice) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("音声入力はUIのみ実装されています。音声認識機能は後の段階で追加します。")
+            Text("音声認識はまだ接続されていません。")
         }
-        .onChange(of: inputFocused) { _, isFocused in
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
-                composerExpanded = isFocused
+        .alert("ORIGIN API", isPresented: Binding(
+            get: { apiError != nil },
+            set: { if !$0 { apiError = nil } }
+        )) {
+            Button("OK", role: .cancel) { apiError = nil }
+        } message: {
+            Text(apiError ?? "")
+        }
+        .onChange(of: inputFocused) { _, focused in
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                composerExpanded = focused
             }
         }
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 9) {
             Button { showSidebar = true } label: {
                 Image(systemName: "line.3.horizontal")
                     .font(.system(size: 19, weight: .medium))
-                    .frame(width: 40, height: 40)
+                    .frame(width: 40, height: 42)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("メニュー")
 
-            Button { showModelPicker = true } label: {
+            Menu {
+                ForEach(OriginModel.allCases) { item in
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.18)) { model = item }
+                    } label: {
+                        if model == item {
+                            Label(item.title, systemImage: "checkmark")
+                        } else {
+                            Text(item.title)
+                        }
+                    }
+                }
+            } label: {
                 HStack(spacing: 6) {
-                    Text(model).font(.system(size: 15, weight: .semibold))
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+                    Text(model.title).font(.system(size: 15, weight: .semibold))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
                 }
                 .foregroundStyle(.primary)
-                .padding(.horizontal, 4)
-                .frame(height: 40)
+                .frame(height: 42)
                 .contentShape(Rectangle())
             }
             .accessibilityLabel("モデルを選択")
@@ -86,13 +186,13 @@ struct ChatView: View {
             } label: {
                 Image(systemName: "square.and.pencil")
                     .font(.system(size: 18))
-                    .frame(width: 40, height: 40)
+                    .frame(width: 40, height: 42)
             }
             .accessibilityLabel("新しいチャット")
         }
-        .foregroundStyle(.white.opacity(0.92))
+        .foregroundStyle(.white.opacity(0.94))
         .padding(.horizontal, 12)
-        .padding(.top, 3)
+        .padding(.top, 2)
         .padding(.bottom, 5)
         .background(.ultraThinMaterial)
         .overlay(alignment: .bottom) {
@@ -105,19 +205,25 @@ struct ChatView: View {
             ScrollView {
                 if messages.isEmpty {
                     welcome
-                        .frame(maxWidth: .infinity, minHeight: 390)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(minHeight: 360)
                         .padding(.horizontal, 22)
                 } else {
-                    LazyVStack(alignment: .trailing, spacing: 22) {
+                    LazyVStack(alignment: .leading, spacing: 22) {
                         ForEach(messages) { message in
-                            userMessage(message)
+                            messageView(message)
                                 .id(message.id)
                         }
-                        Text("現在は画面プレビューです。AIへの接続はまだ行っていません。")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.tertiary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 12)
+                        if isSending {
+                            HStack(spacing: 9) {
+                                ProgressView().tint(.white.opacity(0.75))
+                                Text("\(model.title) が考えています…")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 8)
+                        }
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 24)
@@ -137,8 +243,8 @@ struct ChatView: View {
     }
 
     private var welcome: some View {
-        VStack(spacing: 12) {
-            Spacer(minLength: 30)
+        VStack(spacing: 13) {
+            Spacer(minLength: 20)
             Image(systemName: "sparkles")
                 .font(.system(size: 25, weight: .medium))
                 .foregroundStyle(Color(red: 0.78, green: 0.71, blue: 1))
@@ -146,7 +252,7 @@ struct ChatView: View {
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 19))
                 .overlay(RoundedRectangle(cornerRadius: 19).stroke(.white.opacity(0.1), lineWidth: 1))
 
-            Text("今日は何を考えますか？")
+            Text("何から始めましょうか？")
                 .font(.system(size: 25, weight: .semibold, design: .rounded))
                 .multilineTextAlignment(.center)
 
@@ -154,51 +260,53 @@ struct ChatView: View {
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
 
-            VStack(spacing: 9) {
-                prompt("考えを深める", "複雑なテーマを整理して、深く考察する")
-                prompt("文章をつくる", "伝わりやすく自然な文章を一緒に作成する")
-                prompt("アイデアを広げる", "新しい視点や可能性を見つける")
-            }
-            .padding(.top, 19)
-            Spacer(minLength: 24)
+            Text(model.subtitle)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
+                .padding(.top, 2)
+            Spacer(minLength: 20)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func prompt(_ title: String, _ detail: String) -> some View {
-        Button {
-            draft = detail
-            inputFocused = true
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.system(size: 13, weight: .semibold))
-                Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+    private func messageView(_ message: ChatMessage) -> some View {
+        Group {
+            if message.role == "user" {
+                HStack {
+                    Spacer(minLength: 42)
+                    Text(message.content)
+                        .font(.system(size: 15))
+                        .lineSpacing(5)
+                        .foregroundStyle(.white.opacity(0.96))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                        .background(
+                            Color.white.opacity(0.105),
+                            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        )
+                        .textSelection(.enabled)
+                }
+            } else {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.78, green: 0.71, blue: 1))
+                        .frame(width: 27, height: 27)
+                        .background(.white.opacity(0.07), in: Circle())
+                    Text(message.content)
+                        .font(.system(size: 15))
+                        .lineSpacing(5)
+                        .foregroundStyle(.white.opacity(0.94))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(15)
-            .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(.white.opacity(0.08)))
-            .contentShape(RoundedRectangle(cornerRadius: 14))
         }
-        .buttonStyle(.plain)
-    }
-
-    private func userMessage(_ message: ChatMessage) -> some View {
-        HStack {
-            Spacer(minLength: 42)
-            Text(message.text)
-                .font(.system(size: 15))
-                .lineSpacing(5)
-                .foregroundStyle(.white.opacity(0.96))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
-                .background(Color.white.opacity(0.105), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .textSelection(.enabled)
-        }
-        .frame(maxWidth: .infinity, alignment: .trailing)
+        .frame(maxWidth: .infinity)
     }
 
     private var composer: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 7) {
             HStack(alignment: .bottom, spacing: 7) {
                 Button { showAttachmentMenu = true } label: {
                     Image(systemName: "plus")
@@ -208,7 +316,7 @@ struct ChatView: View {
                 }
                 .accessibilityLabel("添付")
 
-                TextField("ORIGINにメッセージを送る", text: $draft, axis: .vertical)
+                TextField("メッセージを送信する", text: $draft, axis: .vertical)
                     .font(.system(size: 15))
                     .lineLimit(1...6)
                     .focused($inputFocused)
@@ -225,40 +333,55 @@ struct ChatView: View {
                 .accessibilityLabel("音声入力")
 
                 Button(action: send) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.black)
-                        .frame(width: 34, height: 34)
-                        .background(.white, in: Circle())
+                    Group {
+                        if isSending {
+                            ProgressView().tint(.black)
+                        } else {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 15, weight: .bold))
+                        }
+                    }
+                    .foregroundStyle(.black)
+                    .frame(width: 34, height: 34)
+                    .background(.white, in: Circle())
                 }
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1)
                 .padding(.bottom, 2)
                 .accessibilityLabel("送信")
             }
-            .foregroundStyle(.white.opacity(0.93))
+            .foregroundStyle(.white.opacity(0.94))
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: composerExpanded ? 29 : 25, style: .continuous))
+            .background(.regularMaterial, in: RoundedRectangle(
+                cornerRadius: composerExpanded ? 29 : 25, style: .continuous
+            ))
             .overlay {
                 RoundedRectangle(cornerRadius: composerExpanded ? 29 : 25, style: .continuous)
-                    .stroke(.white.opacity(composerExpanded ? 0.19 : 0.13), lineWidth: 1)
+                    .stroke(.white.opacity(composerExpanded ? 0.2 : 0.13), lineWidth: 1)
             }
-            .shadow(color: .black.opacity(0.28), radius: composerExpanded ? 22 : 16, y: 7)
-            .scaleEffect(composerExpanded ? 1.015 : 1)
-            .animation(.spring(response: 0.30, dampingFraction: 0.78), value: composerExpanded)
+            .shadow(color: .black.opacity(0.3), radius: composerExpanded ? 22 : 16, y: 7)
+            .scaleEffect(composerExpanded ? 1.012 : 1)
+            .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: 0.12)
                     .onChanged { _ in
-                        withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
                             composerExpanded = true
                         }
                     }
                     .onEnded { _ in
-                        withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
                             composerExpanded = inputFocused
                         }
                     }
+            )
+            .simultaneousGesture(
+                TapGesture().onEnded {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                        composerExpanded = true
+                    }
+                }
             )
 
             Text("ORIGINは誤った情報を生成する場合があります。重要な内容は確認してください。")
@@ -268,8 +391,11 @@ struct ChatView: View {
         }
         .padding(.horizontal, 13)
         .padding(.top, 9)
-        .padding(.bottom, 7)
+        .padding(.bottom, 8)
         .background(.ultraThinMaterial)
+        .overlay(alignment: .top) {
+            Rectangle().fill(.white.opacity(0.055)).frame(height: 0.5)
+        }
     }
 
     private var sidebar: some View {
@@ -278,28 +404,25 @@ struct ChatView: View {
                 Button {
                     messages.removeAll()
                     draft = ""
+                    inputFocused = false
                     showSidebar = false
                 } label: {
                     Label("新しいチャット", systemImage: "square.and.pencil")
                 }
-
-                NavigationLink {
-                    searchView
-                } label: {
-                    Label("チャットを検索", systemImage: "magnifyingglass")
-                }
-
                 Section("最近") {
-                    Text("会話履歴はまだありません")
-                        .foregroundStyle(.secondary)
+                    if messages.isEmpty {
+                        Text("会話履歴はまだありません").foregroundStyle(.secondary)
+                    } else {
+                        Text(messages.first(where: { $0.role == "user" })?.content ?? "新しい会話")
+                            .lineLimit(2)
+                    }
                 }
-
                 Section {
                     Button {
                         showSidebar = false
                         showSettings = true
                     } label: {
-                        Label("設定", systemImage: "gearshape")
+                        Label("API接続設定", systemImage: "gearshape")
                     }
                 }
             }
@@ -315,77 +438,120 @@ struct ChatView: View {
         .presentationDragIndicator(.visible)
     }
 
-    private var searchView: some View {
-        VStack(spacing: 18) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("チャットを検索", text: $searchText)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                if !searchText.isEmpty {
-                    Button {
-                        searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.tertiary)
-                    }
-                    .accessibilityLabel("検索文字を消去")
-                }
-            }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 12)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 13))
-
-            Spacer()
-            Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 27))
-                .foregroundStyle(.secondary)
-            Text("検索できる履歴はまだありません")
-                .font(.headline)
-            Text("このプレビューでは会話履歴を保存していません。履歴保存と検索は後の段階で実装します。")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
-            Spacer()
+    private func send() {
+        let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, !isSending else { return }
+        guard !apiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !apiKey.isEmpty else {
+            apiError = "先にメニュー ＞ API接続設定から、APIのURLとAPIキーを設定してください。"
+            return
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .navigationTitle("チャットを検索")
-        .navigationBarTitleDisplayMode(.inline)
+
+        messages.append(ChatMessage(role: "user", content: value))
+        draft = ""
+        inputFocused = false
+        isSending = true
+
+        Task {
+            defer { isSending = false }
+            do {
+                let answer = try await requestCompletion()
+                messages.append(ChatMessage(role: "assistant", content: answer))
+            } catch {
+                apiError = error.localizedDescription
+            }
+        }
     }
 
-    private var settingsSheet: some View {
+    private func requestCompletion() async throws -> String {
+        let base = apiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let url = URL(string: base + "/v1/chat/completions") else {
+            throw NSError(domain: "OriginAPI", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "API URLが正しくありません。"
+            ])
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 180
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let payload = CompletionRequest(
+            model: model.rawValue,
+            messages: messages.map { CompletionMessage(role: $0.role, content: $0.content) },
+            max_tokens: 128,
+            temperature: 0.7,
+            stream: false
+        )
+        request.httpBody = try JSONEncoder().encode(payload)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw NSError(domain: "OriginAPI", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "APIサーバーから有効な応答がありません。"
+            ])
+        }
+        guard (200...299).contains(http.statusCode) else {
+            let detail = (try? JSONDecoder().decode(APIErrorResponse.self, from: data).detail)
+                ?? "HTTP \(http.statusCode)"
+            throw NSError(domain: "OriginAPI", code: http.statusCode, userInfo: [
+                NSLocalizedDescriptionKey: detail
+            ])
+        }
+        let decoded = try JSONDecoder().decode(CompletionResponse.self, from: data)
+        guard let answer = decoded.choices.first?.message.content, !answer.isEmpty else {
+            throw NSError(domain: "OriginAPI", code: 3, userInfo: [
+                NSLocalizedDescriptionKey: "モデルから空の応答が返されました。"
+            ])
+        }
+        return answer
+    }
+}
+
+private struct APISettingsView: View {
+    @Binding var baseURL: String
+    @Binding var apiKey: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var editedURL = ""
+    @State private var editedKey = ""
+
+    var body: some View {
         NavigationStack {
-            List {
-                Section("アプリ") {
-                    LabeledContent("バージョン", value: "UI Preview")
-                    LabeledContent("接続状態", value: "未接続")
+            Form {
+                Section("ORIGIN API") {
+                    TextField("https://api.example.com", text: $editedURL)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        .autocorrectionDisabled()
+                    SecureField("org_live_...", text: $editedKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                 }
-                Section("モデル") {
-                    LabeledContent("選択中", value: model)
-                    Text("モデルの切り替えとAPI接続は、AI本体のAPI完成後に実装します。")
+                Section {
+                    Text("APIキーはiOSのKeychainに保存されます。サーバー側でArchitectとOracleそれぞれのチェックポイントを設定してください。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("設定")
+            .navigationTitle("API接続設定")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("閉じる") { showSettings = false }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        baseURL = editedURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                        apiKey = editedKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                        APIKeychain.save(apiKey)
+                        dismiss()
+                    }
                 }
             }
+            .onAppear {
+                editedURL = baseURL
+                editedKey = apiKey
+            }
         }
-        .presentationDetents([.medium, .large])
-    }
-
-    private func send() {
-        let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty else { return }
-        messages.append(ChatMessage(text: value))
-        draft = ""
-        inputFocused = false
     }
 }
