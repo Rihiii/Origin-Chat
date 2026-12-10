@@ -97,6 +97,7 @@ struct ChatView: View {
     @State private var draft = ""
     @State private var messages: [ChatMessage] = []
     @State private var model: OriginModel = .architect
+    @State private var availableModelIDs: Set<String> = []
     @State private var composerExpanded = false
     @State private var isSending = false
     @State private var showSidebar = false
