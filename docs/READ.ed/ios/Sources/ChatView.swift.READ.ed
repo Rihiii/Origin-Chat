@@ -1,0 +1,25 @@
+# READ.ed — ios/Sources/ChatView.swift
+
+役割: ORIGIN ChatのネイティブSwiftUIチャット画面、モデル選択、API通信、API接続設定、Keychain管理を担当します。WebViewは使用しません。
+
+認証と設定:
+- ORIGINクライアントAPIキーはKeychain（ThisDeviceOnly）に保存します。
+- Supabase Publishable Keyは公開可能キーとしてAppStorageに保存し、Edge Function呼び出し時のapikeyヘッダーに設定します。
+- API管理者キー、Supabase Secret Key、service_roleキーはアプリに保存・入力しません。
+- API Base URLは https://<project>.supabase.co/functions/v1/origin-api を指定します。
+
+通信:
+- GET /v1/models: Authorization Bearerとapikeyを送信し、チェックポイントが利用可能なモデルだけを選択可能にします。
+- POST /v1/chat/completions: 同じ認証ヘッダーで非ストリーミングの会話リクエストを送信します。
+- APIエラーはmessage/detail/errorの順で読み取り、HTTPステータスを含めて表示します。
+
+制約:
+- 推論ランタイム未接続中はモデル一覧が空となり、チャット推論は503になります。
+- 会話履歴は現状メモリ内のみです。クラウド履歴同期は未実装です。
+
+
+Liquid Glass composer修正:
+- iOS 26以降ではSwiftUI標準の `.glassEffect(.regular.interactive(), in: .rect(cornerRadius: ...))` を使用します。
+- iOS 17〜25では `.regularMaterial` を互換表示として使用します。旧OSでLiquid Glass APIを模倣したとは扱いません。
+- 入力バー自体を独立したガラス面とし、画面下部全体に敷いていた `.ultraThinMaterial` の帯背景を削除します。
+- タップ・長押し・入力フォーカスによる拡大状態は既存の操作を維持します。

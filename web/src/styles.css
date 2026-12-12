@@ -10,3 +10,19 @@
 .searchDialog>p,.noticeDialog p{font-size:12px;line-height:1.7;color:#a0a2ac;margin:14px 2px 2px}
 .noticeDialog button{display:block;margin:16px 0 0 auto;min-width:74px;padding:9px 15px;border:0;border-radius:10px;background:#eeeef2;color:#17181c;font-weight:600}
 @media(max-width:600px){.composerIcon:first-child{display:grid}.searchDialog,.noticeDialog{border-radius:16px;padding:15px}}
+
+.connection-status{font-size:10px;color:#858793;white-space:nowrap}
+.assistantAvatar{background:#38314f;color:#c4b5fd}
+.sending{display:flex;align-items:center;gap:9px;margin:10px 0 18px 43px;color:#999ba5;font-size:12px}
+.spin{animation:origin-spin 1s linear infinite}
+@keyframes origin-spin{to{transform:rotate(360deg)}}
+.settingsDialog{width:min(100%,480px);padding:19px;border:1px solid #ffffff1a;border-radius:19px;background:#22242b;box-shadow:0 25px 80px #0009}
+.settingsDialog label{display:flex;flex-direction:column;gap:8px;margin:15px 0;color:#d6d6de;font-size:12px;font-weight:600}
+.settingsDialog input{width:100%;height:43px;padding:0 12px;border:1px solid #ffffff20;border-radius:10px;outline:0;background:#ffffff08;color:#fff;font:inherit;font-size:13px}
+.settingsDialog input:focus{border-color:#a78bfa88}
+.settingsDialog>p{color:#9698a3;font-size:11px;line-height:1.7}
+.settingsActions{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+.settingsActions button{min-height:39px;padding:0 13px;border:0;border-radius:10px;font-size:12px;font-weight:600}
+.secondaryAction{background:#ffffff10;color:#d5d5dc}
+.primaryAction{background:#eeeef2;color:#17181c}
+@media(max-width:600px){.connection-status{font-size:9px}.settingsDialog{padding:15px;border-radius:16px}.settingsActions{flex-direction:column-reverse}}

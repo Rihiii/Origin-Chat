@@ -7,7 +7,7 @@ ORIGIN Chat is the client application for the ORIGIN AI ecosystem. The model imp
 - `ios/`: native SwiftUI client source and XcodeGen project definition.
 
 ## Current milestone
-UI and local interaction only. No inference, API, authentication, or persistence is connected yet. Both clients will later use a shared versioned HTTP API.
+The Web client now has an authenticated ORIGIN API connection flow. The native SwiftUI client also has an API transport and Keychain-backed client-key storage. Live inference still requires a running ORIGIN API server, a client key, and a configured trained checkpoint. Both clients will later use a shared versioned HTTP API.
 
 ## Run Web
 ```sh

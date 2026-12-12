@@ -54,6 +54,9 @@ private struct ModelsResponse: Decodable {
 
 private struct APIErrorResponse: Decodable {
     let detail: String?
+    let error: String?
+    let message: String?
+    var displayMessage: String? { message ?? detail ?? error }
 }
 
 private enum APIKeychain {
@@ -93,6 +96,7 @@ private enum APIKeychain {
 
 struct ChatView: View {
     @AppStorage("origin.api.baseURL") private var apiBaseURL = ""
+    @AppStorage("origin.api.publishableKey") private var supabasePublishableKey = ""
     @State private var apiKey = APIKeychain.read()
     @State private var draft = ""
     @State private var messages: [ChatMessage] = []
@@ -122,7 +126,7 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showSidebar) { sidebar }
         .sheet(isPresented: $showSettings) {
-            APISettingsView(baseURL: $apiBaseURL, apiKey: $apiKey)
+            APISettingsView(baseURL: $apiBaseURL, apiKey: $apiKey, publishableKey: $supabasePublishableKey)
         }
         .confirmationDialog("添付", isPresented: $showAttachmentMenu, titleVisibility: .visible) {
             Button("写真ライブラリ（準備中）") {}
@@ -371,14 +375,7 @@ struct ChatView: View {
             .foregroundStyle(.white.opacity(0.94))
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
-            .background(.regularMaterial, in: RoundedRectangle(
-                cornerRadius: composerExpanded ? 29 : 25, style: .continuous
-            ))
-            .overlay {
-                RoundedRectangle(cornerRadius: composerExpanded ? 29 : 25, style: .continuous)
-                    .stroke(.white.opacity(composerExpanded ? 0.2 : 0.13), lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(0.3), radius: composerExpanded ? 22 : 16, y: 7)
+            .modifier(OriginComposerGlass(isExpanded: composerExpanded))
             .scaleEffect(composerExpanded ? 1.012 : 1)
             .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
             .simultaneousGesture(
@@ -410,10 +407,6 @@ struct ChatView: View {
         .padding(.horizontal, 13)
         .padding(.top, 9)
         .padding(.bottom, 8)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) {
-            Rectangle().fill(.white.opacity(0.055)).frame(height: 0.5)
-        }
     }
 
     private var sidebar: some View {
@@ -494,6 +487,7 @@ struct ChatView: View {
         request.httpMethod = "GET"
         request.timeoutInterval = 20
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue(supabasePublishableKey, forHTTPHeaderField: "apikey")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse,
@@ -524,6 +518,7 @@ struct ChatView: View {
         request.httpMethod = "POST"
         request.timeoutInterval = 180
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.setValue(supabasePublishableKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let payload = CompletionRequest(
             model: model.rawValue,
@@ -540,7 +535,7 @@ struct ChatView: View {
             ])
         }
         guard (200...299).contains(http.statusCode) else {
-            let detail = (try? JSONDecoder().decode(APIErrorResponse.self, from: data).detail)
+            let detail = (try? JSONDecoder().decode(APIErrorResponse.self, from: data).displayMessage)
                 ?? "HTTP \(http.statusCode)"
             throw NSError(domain: "OriginAPI", code: http.statusCode, userInfo: [
                 NSLocalizedDescriptionKey: detail
@@ -556,12 +551,46 @@ struct ChatView: View {
     }
 }
 
+
+/// Uses the system Liquid Glass API on iOS 26 and a restrained material fallback on older iOS.
+private struct OriginComposerGlass: ViewModifier {
+    let isExpanded: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(
+                    .regular.interactive(),
+                    in: .rect(cornerRadius: isExpanded ? 29 : 25)
+                )
+                .shadow(color: .black.opacity(0.22), radius: isExpanded ? 18 : 12, y: 6)
+        } else {
+            content
+                .background(.regularMaterial, in: RoundedRectangle(
+                    cornerRadius: isExpanded ? 29 : 25,
+                    style: .continuous
+                ))
+                .overlay {
+                    RoundedRectangle(
+                        cornerRadius: isExpanded ? 29 : 25,
+                        style: .continuous
+                    )
+                    .stroke(.white.opacity(isExpanded ? 0.2 : 0.13), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.3), radius: isExpanded ? 22 : 16, y: 7)
+        }
+    }
+}
+
 private struct APISettingsView: View {
     @Binding var baseURL: String
     @Binding var apiKey: String
+    @Binding var publishableKey: String
     @Environment(\.dismiss) private var dismiss
     @State private var editedURL = ""
     @State private var editedKey = ""
+    @State private var editedPublishableKey = ""
 
     var body: some View {
         NavigationStack {
@@ -574,9 +603,12 @@ private struct APISettingsView: View {
                     SecureField("org_live_...", text: $editedKey)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                    SecureField("sb_publishable_...", text: $editedPublishableKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                 }
                 Section {
-                    Text("APIキーはiOSのKeychainに保存されます。サーバー側でArchitectとOracleそれぞれのチェックポイントを設定してください。")
+                    Text("ORIGIN APIキーはiOSのKeychainに保存されます。Supabase Publishable Keyは公開可能キーとしてアプリ設定に保存します。管理者キーやSupabase Secret Keyは入力しないでください。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -591,6 +623,7 @@ private struct APISettingsView: View {
                     Button("保存") {
                         baseURL = editedURL.trimmingCharacters(in: .whitespacesAndNewlines)
                         apiKey = editedKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                        publishableKey = editedPublishableKey.trimmingCharacters(in: .whitespacesAndNewlines)
                         APIKeychain.save(apiKey)
                         dismiss()
                     }
@@ -599,6 +632,7 @@ private struct APISettingsView: View {
             .onAppear {
                 editedURL = baseURL
                 editedKey = apiKey
+                editedPublishableKey = publishableKey
             }
         }
     }
