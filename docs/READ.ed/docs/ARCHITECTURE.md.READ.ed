@@ -1,0 +1,5 @@
+# READ.ed — docs/ARCHITECTURE.md
+
+役割: Origin-ChatとOrigin-Projectの責務境界、共有HTTP API契約、Web版・iOS版の接続方法、セキュリティ境界と未実装事項を説明します。
+
+重要事項: API管理者キーはサーバー専用。Web版はクライアント用APIキーをタブsessionStorageに保持し、iOS版はKeychainに保存します。両者ともBearer認証で/v1/modelsと/v1/chat/completionsを呼び出します。Web版はORIGIN_CORS_ORIGINSへの登録が必要で、iOSネイティブ通信にはCORS設定は不要です。
