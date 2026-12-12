@@ -1,0 +1,5 @@
+# READ.ed — README.md
+
+役割: ORIGIN ChatのWeb版React + ViteとネイティブSwiftUI版の構成、開発・ビルド方法、ORIGIN APIとの接続状態を説明します。
+
+接続状況: Web版はAPI Base URLとクライアント用キーを設定して/v1/modelsと/v1/chat/completionsを呼び出します。iOS版はSwiftUIで同APIを呼び出し、クライアントキーをKeychainに保存します。実際の推論には稼働中のAPI、発行済みクライアントキー、設定済み学習済みチェックポイントが必要です。

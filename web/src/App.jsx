@@ -28,6 +28,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [apiBaseURL, setApiBaseURL] = useState(() => sessionStorage.getItem('origin.api.baseURL') || '');
   const [apiKey, setApiKey] = useState(() => sessionStorage.getItem('origin.api.key') || '');
+  const [editingBaseURL, setEditingBaseURL] = useState('');
+  const [editingApiKey, setEditingApiKey] = useState('');
   const [availableModels, setAvailableModels] = useState([]);
   const [connectionStatus, setConnectionStatus] = useState('未接続');
   const [isSending, setIsSending] = useState(false);
@@ -64,12 +66,14 @@ export default function App() {
 
   function openSettings() {
     setMenu(false);
+    setEditingBaseURL(apiBaseURL);
+    setEditingApiKey(apiKey);
     setSettingsOpen(true);
   }
 
   function saveSettings(event) {
     event.preventDefault();
-    const normalized = apiBaseURL.trim().replace(/\/+$/, '');
+    const normalized = editingBaseURL.trim().replace(/\/+$/, '');
     try {
       const parsed = new URL(normalized);
       if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('invalid protocol');
@@ -80,7 +84,7 @@ export default function App() {
       setNotice('API URLを確認してください。本番環境ではHTTPSが必要です。');
       return;
     }
-    const cleanKey = apiKey.trim();
+    const cleanKey = editingApiKey.trim();
     sessionStorage.setItem('origin.api.baseURL', normalized);
     sessionStorage.setItem('origin.api.key', cleanKey);
     setApiBaseURL(normalized);
@@ -93,6 +97,8 @@ export default function App() {
     sessionStorage.removeItem('origin.api.key');
     setApiBaseURL('');
     setApiKey('');
+    setEditingBaseURL('');
+    setEditingApiKey('');
     setAvailableModels([]);
     setConnectionStatus('未接続');
   }
@@ -261,10 +267,10 @@ export default function App() {
         <form className="settingsDialog" onSubmit={saveSettings} onClick={event => event.stopPropagation()}>
           <div className="dialogHeader"><b>ORIGIN API接続設定</b><button type="button" className="icon" onClick={() => setSettingsOpen(false)} aria-label="閉じる"><X/></button></div>
           <label>API Base URL
-            <input value={apiBaseURL} onChange={event => setApiBaseURL(event.target.value)} placeholder="https://your-origin-api.example.com" autoComplete="url"/>
+            <input value={editingBaseURL} onChange={event => setEditingBaseURL(event.target.value)} placeholder="https://your-origin-api.example.com" autoComplete="url"/>
           </label>
           <label>クライアント用APIキー
-            <input type="password" value={apiKey} onChange={event => setApiKey(event.target.value)} placeholder="org_live_..." autoComplete="off"/>
+            <input type="password" value={editingApiKey} onChange={event => setEditingApiKey(event.target.value)} placeholder="org_live_..." autoComplete="off"/>
           </label>
           <p>APIキーはこのブラウザーのタブセッション内だけに保存します。管理者キー（ORIGIN_ADMIN_KEY）は絶対に入力しないでください。本番環境ではHTTPSを使用してください。</p>
           <div className="settingsActions">
