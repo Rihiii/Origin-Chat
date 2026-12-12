@@ -348,7 +348,7 @@ struct ChatView: View {
             composerControls
                 .padding(.horizontal, 10)
                 .padding(.vertical, composerExpanded ? 10 : 7)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .glassEffect(.regular.interactive())
                 .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
                 .simultaneousGesture(composerPressGesture)
         } else {
