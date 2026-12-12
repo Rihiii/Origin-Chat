@@ -16,3 +16,10 @@
 制約:
 - 推論ランタイム未接続中はモデル一覧が空となり、チャット推論は503になります。
 - 会話履歴は現状メモリ内のみです。クラウド履歴同期は未実装です。
+
+
+Liquid Glass composer修正:
+- iOS 26以降ではSwiftUI標準の `.glassEffect(.regular.interactive(), in: .rect(cornerRadius: ...))` を使用します。
+- iOS 17〜25では `.regularMaterial` を互換表示として使用します。旧OSでLiquid Glass APIを模倣したとは扱いません。
+- 入力バー自体を独立したガラス面とし、画面下部全体に敷いていた `.ultraThinMaterial` の帯背景を削除します。
+- タップ・長押し・入力フォーカスによる拡大状態は既存の操作を維持します。
