@@ -1,0 +1,9 @@
+# READ.ed — .github/workflows/ios-build.yml
+
+役割: GitHub ActionsでネイティブORIGIN ChatのiOSビルドと未署名IPAのパッケージングを実行します。
+
+- macOS 26ランナーを使用し、Xcode 26 / iOS 26 SDKでビルドします。SwiftUIのネイティブLiquid Glass APIをコンパイルするためです。
+- XcodeGenでXcodeプロジェクトを生成します。
+- iOS Simulator向けDebugビルドとiOSデバイス向けReleaseビルドを実行します。
+- CODE_SIGNING_ALLOWED=NOでビルドするため、成果物は未署名IPAです。AltStore等での署名・インストールが別途必要です。
+- IPAはGitHub Actions Artifactとして14日間保存します。
