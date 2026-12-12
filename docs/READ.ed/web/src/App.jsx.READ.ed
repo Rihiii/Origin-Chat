@@ -2,11 +2,11 @@
 
 役割: ORIGIN APIに接続するReact + ViteのWebチャットクライアントです。
 
-接続設定: API Base URLとクライアント用APIキーを入力します。値は現在のブラウザータブのsessionStorageに保存し、タブセッション終了後は残しません。管理者キーORIGIN_ADMIN_KEYは入力してはいけません。
+接続設定: API Base URL、ORIGINクライアント用APIキー、Supabase Publishable Key（sb_publishable_）を入力します。値は現在のブラウザータブのsessionStorageに保存し、タブセッション終了後は残しません。API Base URLは https://<project>.supabase.co/functions/v1/origin-api を指定します。管理者キーORIGIN_ADMIN_KEYは入力してはいけません。
 
 通信:
-- GET /v1/models: Bearer認証で利用可能なチェックポイントモデルを取得します。
-- POST /v1/chat/completions: 会話履歴と選択モデルを送信し、assistant応答を表示します。
+- GET /v1/models: Authorization Bearerとapikeyヘッダーで認証し、利用可能なチェックポイントモデルを取得します。推論ランタイム未接続時はdata=[]となり、API接続済み・モデル未設定と表示します。
+- POST /v1/chat/completions: Authorization Bearerとapikeyヘッダーを付け、会話履歴と選択モデルを送信してassistant応答またはAPIエラーを表示します。
 - モデルはAPIが返した利用可能モデルだけ選択できます。
 - APIエラー・認証エラー・空応答は画面に通知します。
 
