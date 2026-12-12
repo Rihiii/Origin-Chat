@@ -117,7 +117,7 @@ struct ChatView: View {
                 conversation
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             composer
         }
         .sheet(isPresented: $showSidebar) { sidebar }
@@ -250,6 +250,9 @@ struct ChatView: View {
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: 112)
+            }
             .onChange(of: messages.count) { _, _ in
                 if let last = messages.last {
                     withAnimation(.easeOut(duration: 0.22)) {
@@ -325,95 +328,98 @@ struct ChatView: View {
 
     private var composer: some View {
         VStack(spacing: 7) {
-            HStack(alignment: .bottom, spacing: 7) {
-                Button { showAttachmentMenu = true } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 19, weight: .medium))
-                        .frame(width: 35, height: 38)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("添付")
-
-                TextField("メッセージを送信する", text: $draft, axis: .vertical)
-                    .font(.system(size: 15))
-                    .lineLimit(1...6)
-                    .focused($inputFocused)
-                    .padding(.vertical, 9)
-                    .submitLabel(.send)
-                    .onSubmit(send)
-
-                Button { showVoiceNotice = true } label: {
-                    Image(systemName: "mic")
-                        .font(.system(size: 19))
-                        .frame(width: 33, height: 38)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("音声入力")
-
-                Button(action: send) {
-                    Group {
-                        if isSending {
-                            ProgressView().tint(.black)
-                        } else {
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 15, weight: .bold))
-                        }
-                    }
-                    .foregroundStyle(.black)
-                    .frame(width: 34, height: 34)
-                    .background(.white, in: Circle())
-                }
-                .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1)
-                .padding(.bottom, 2)
-                .accessibilityLabel("送信")
-            }
-            .foregroundStyle(.white.opacity(0.94))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
-            .background(.regularMaterial, in: RoundedRectangle(
-                cornerRadius: composerExpanded ? 29 : 25, style: .continuous
-            ))
-            .overlay {
-                RoundedRectangle(cornerRadius: composerExpanded ? 29 : 25, style: .continuous)
-                    .stroke(.white.opacity(composerExpanded ? 0.2 : 0.13), lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(0.3), radius: composerExpanded ? 22 : 16, y: 7)
-            .scaleEffect(composerExpanded ? 1.012 : 1)
-            .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.12)
-                    .onChanged { _ in
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                            composerExpanded = true
-                        }
-                    }
-                    .onEnded { _ in
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                            composerExpanded = inputFocused
-                        }
-                    }
-            )
-            .simultaneousGesture(
-                TapGesture().onEnded {
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                        composerExpanded = true
-                    }
-                }
-            )
+            composerField
 
             Text("ORIGINは誤った情報を生成する場合があります。重要な内容は確認してください。")
                 .font(.system(size: 9))
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, 13)
-        .padding(.top, 9)
-        .padding(.bottom, 8)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) {
-            Rectangle().fill(.white.opacity(0.055)).frame(height: 0.5)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 7)
+    }
+
+    /// iOS 26 では Apple 純正の Liquid Glass API を使用する。
+    /// iOS 17〜25 では SwiftUI のシステム Material にフォールバックする。
+    @ViewBuilder
+    private var composerField: some View {
+        if #available(iOS 26.0, *) {
+            composerControls
+                .padding(.horizontal, 10)
+                .padding(.vertical, composerExpanded ? 10 : 7)
+                .glassEffect(.regular.interactive())
+                .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
+                .simultaneousGesture(composerPressGesture)
+        } else {
+            composerControls
+                .padding(.horizontal, 10)
+                .padding(.vertical, composerExpanded ? 10 : 7)
+                .background(.ultraThinMaterial, in: Capsule())
+                .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
+                .simultaneousGesture(composerPressGesture)
         }
+    }
+
+    private var composerPressGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.12)
+            .onChanged { _ in
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                    composerExpanded = true
+                }
+            }
+            .onEnded { _ in
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                    composerExpanded = inputFocused
+                }
+            }
+    }
+
+    private var composerControls: some View {
+        HStack(alignment: .bottom, spacing: 7) {
+            Button { showAttachmentMenu = true } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 19, weight: .medium))
+                    .frame(width: 35, height: 38)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("添付")
+
+            TextField("メッセージを送信する", text: $draft, axis: .vertical)
+                .font(.system(size: 15))
+                .lineLimit(1...6)
+                .focused($inputFocused)
+                .padding(.vertical, 9)
+                .submitLabel(.send)
+                .onSubmit(send)
+
+            Button { showVoiceNotice = true } label: {
+                Image(systemName: "mic")
+                    .font(.system(size: 19))
+                    .frame(width: 33, height: 38)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("音声入力")
+
+            Button(action: send) {
+                Group {
+                    if isSending {
+                        ProgressView().tint(.black)
+                    } else {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 15, weight: .bold))
+                    }
+                }
+                .foregroundStyle(.black)
+                .frame(width: 34, height: 34)
+                .background(.white, in: Circle())
+            }
+            .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1)
+            .padding(.bottom, 2)
+            .accessibilityLabel("送信")
+        }
+        .foregroundStyle(.primary)
     }
 
     private var sidebar: some View {
