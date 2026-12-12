@@ -375,14 +375,7 @@ struct ChatView: View {
             .foregroundStyle(.white.opacity(0.94))
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
-            .background(.regularMaterial, in: RoundedRectangle(
-                cornerRadius: composerExpanded ? 29 : 25, style: .continuous
-            ))
-            .overlay {
-                RoundedRectangle(cornerRadius: composerExpanded ? 29 : 25, style: .continuous)
-                    .stroke(.white.opacity(composerExpanded ? 0.2 : 0.13), lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(0.3), radius: composerExpanded ? 22 : 16, y: 7)
+            .modifier(OriginComposerGlass(isExpanded: composerExpanded))
             .scaleEffect(composerExpanded ? 1.012 : 1)
             .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
             .simultaneousGesture(
@@ -414,10 +407,6 @@ struct ChatView: View {
         .padding(.horizontal, 13)
         .padding(.top, 9)
         .padding(.bottom, 8)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) {
-            Rectangle().fill(.white.opacity(0.055)).frame(height: 0.5)
-        }
     }
 
     private var sidebar: some View {
@@ -559,6 +548,38 @@ struct ChatView: View {
             ])
         }
         return answer
+    }
+}
+
+
+/// Uses the system Liquid Glass API on iOS 26 and a restrained material fallback on older iOS.
+private struct OriginComposerGlass: ViewModifier {
+    let isExpanded: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(
+                    .regular.interactive(),
+                    in: .rect(cornerRadius: isExpanded ? 29 : 25)
+                )
+                .shadow(color: .black.opacity(0.22), radius: isExpanded ? 18 : 12, y: 6)
+        } else {
+            content
+                .background(.regularMaterial, in: RoundedRectangle(
+                    cornerRadius: isExpanded ? 29 : 25,
+                    style: .continuous
+                ))
+                .overlay {
+                    RoundedRectangle(
+                        cornerRadius: isExpanded ? 29 : 25,
+                        style: .continuous
+                    )
+                    .stroke(.white.opacity(isExpanded ? 0.2 : 0.13), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.3), radius: isExpanded ? 22 : 16, y: 7)
+        }
     }
 }
 
