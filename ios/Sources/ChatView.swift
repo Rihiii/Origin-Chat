@@ -117,7 +117,7 @@ struct ChatView: View {
                 conversation
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             composer
         }
         .sheet(isPresented: $showSidebar) { sidebar }
@@ -250,6 +250,9 @@ struct ChatView: View {
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: 112)
+            }
             .onChange(of: messages.count) { _, _ in
                 if let last = messages.last {
                     withAnimation(.easeOut(duration: 0.22)) {
@@ -407,13 +410,11 @@ struct ChatView: View {
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, 13)
-        .padding(.top, 9)
-        .padding(.bottom, 8)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .top) {
-            Rectangle().fill(.white.opacity(0.055)).frame(height: 0.5)
-        }
+        // The composer floats independently; no full-width footer material or divider.
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 7)
+        .background(Color.clear)
     }
 
     private var sidebar: some View {
