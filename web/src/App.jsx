@@ -28,8 +28,10 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [apiBaseURL, setApiBaseURL] = useState(() => sessionStorage.getItem('origin.api.baseURL') || '');
   const [apiKey, setApiKey] = useState(() => sessionStorage.getItem('origin.api.key') || '');
+  const [supabasePublishableKey, setSupabasePublishableKey] = useState(() => sessionStorage.getItem('origin.api.publishableKey') || '');
   const [editingBaseURL, setEditingBaseURL] = useState('');
   const [editingApiKey, setEditingApiKey] = useState('');
+  const [editingPublishableKey, setEditingPublishableKey] = useState('');
   const [availableModels, setAvailableModels] = useState([]);
   const [connectionStatus, setConnectionStatus] = useState('未接続');
   const [isSending, setIsSending] = useState(false);
@@ -37,7 +39,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     async function loadModels() {
-      if (!apiBaseURL || !apiKey) {
+      if (!apiBaseURL || !apiKey || !supabasePublishableKey) {
         setAvailableModels([]);
         setConnectionStatus('未接続');
         return;
@@ -45,10 +47,13 @@ export default function App() {
       setConnectionStatus('接続確認中');
       try {
         const response = await fetch(apiBaseURL.replace(/\/+$/, '') + '/v1/models', {
-          headers: { Authorization: `Bearer ${apiKey}` }
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            apikey: supabasePublishableKey
+          }
         });
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.detail || `HTTP ${response.status}`);
+        if (!response.ok) throw new Error(payload.message || payload.detail || payload.error || `HTTP ${response.status}`);
         if (cancelled) return;
         const ids = (payload.data || []).map(item => item.id).filter(id => modelLabels[id]);
         setAvailableModels(ids);
@@ -68,6 +73,7 @@ export default function App() {
     setMenu(false);
     setEditingBaseURL(apiBaseURL);
     setEditingApiKey(apiKey);
+    setEditingPublishableKey(supabasePublishableKey);
     setSettingsOpen(true);
   }
 
@@ -86,17 +92,26 @@ export default function App() {
     }
     const cleanKey = editingApiKey.trim();
     sessionStorage.setItem('origin.api.baseURL', normalized);
+    const cleanPublishableKey = editingPublishableKey.trim();
+    if (!cleanPublishableKey.startsWith('sb_publishable_')) {
+      setNotice('Supabase Publishable Key（sb_publishable_...）を入力してください。');
+      return;
+    }
     sessionStorage.setItem('origin.api.key', cleanKey);
+    sessionStorage.setItem('origin.api.publishableKey', cleanPublishableKey);
     setApiBaseURL(normalized);
     setApiKey(cleanKey);
+    setSupabasePublishableKey(cleanPublishableKey);
     setSettingsOpen(false);
   }
 
   function clearSettings() {
     sessionStorage.removeItem('origin.api.baseURL');
     sessionStorage.removeItem('origin.api.key');
+    sessionStorage.removeItem('origin.api.publishableKey');
     setApiBaseURL('');
     setApiKey('');
+    setSupabasePublishableKey('');
     setEditingBaseURL('');
     setEditingApiKey('');
     setAvailableModels([]);
@@ -126,6 +141,7 @@ export default function App() {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,
+          apikey: supabasePublishableKey,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -137,7 +153,7 @@ export default function App() {
         })
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.detail || `ORIGIN API error: HTTP ${response.status}`);
+      if (!response.ok) throw new Error(payload.message || payload.detail || payload.error || `ORIGIN API error: HTTP ${response.status}`);
       const answer = payload.choices?.[0]?.message?.content;
       if (typeof answer !== 'string' || !answer.trim()) throw new Error('ORIGINから空の応答が返されました。');
       setMessages(current => [...current, {
@@ -272,7 +288,10 @@ export default function App() {
           <label>クライアント用APIキー
             <input type="password" value={editingApiKey} onChange={event => setEditingApiKey(event.target.value)} placeholder="org_live_..." autoComplete="off"/>
           </label>
-          <p>APIキーはこのブラウザーのタブセッション内だけに保存します。管理者キー（ORIGIN_ADMIN_KEY）は絶対に入力しないでください。本番環境ではHTTPSを使用してください。</p>
+          <label>Supabase Publishable Key
+            <input type="password" value={editingPublishableKey} onChange={event => setEditingPublishableKey(event.target.value)} placeholder="sb_publishable_..." autoComplete="off"/>
+          </label>
+          <p>クライアント用APIキーとPublishable Keyはこのブラウザーのタブセッション内だけに保存します。管理者キーやSupabase Secret Keyは絶対に入力しないでください。本番環境ではHTTPSを使用してください。</p>
           <div className="settingsActions">
             <button type="button" className="secondaryAction" onClick={clearSettings}>接続情報を消去</button>
             <button type="submit" className="primaryAction">保存して接続</button>
