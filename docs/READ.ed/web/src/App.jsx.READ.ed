@@ -1,0 +1,15 @@
+# READ.ed — ORIGIN Chat Web App
+
+役割: ORIGIN APIに接続するReact + ViteのWebチャットクライアントです。
+
+接続設定: API Base URLとクライアント用APIキーを入力します。値は現在のブラウザータブのsessionStorageに保存し、タブセッション終了後は残しません。管理者キーORIGIN_ADMIN_KEYは入力してはいけません。
+
+通信:
+- GET /v1/models: Bearer認証で利用可能なチェックポイントモデルを取得します。
+- POST /v1/chat/completions: 会話履歴と選択モデルを送信し、assistant応答を表示します。
+- モデルはAPIが返した利用可能モデルだけ選択できます。
+- APIエラー・認証エラー・空応答は画面に通知します。
+
+セキュリティ: 本番環境ではHTTPSを使用し、API側のORIGIN_CORS_ORIGINSにWebサイトのOriginを明示登録します。ブラウザー内のAPIキーはJavaScriptから参照可能なため、XSS対策と端末共有への注意が必要です。
+
+制約: 現段階は非ストリーミング通信で、会話履歴は画面メモリ内のみです。チェックポイント未設定時はモデル一覧に表示されません。
