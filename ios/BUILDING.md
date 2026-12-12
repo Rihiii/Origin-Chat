@@ -3,7 +3,8 @@
 This client is a native SwiftUI application. It does not embed the Web client in a WebView.
 
 ## Requirements
-- Xcode with iOS 17 SDK or newer
+- Xcode 26 or newer (the iOS 26 SDK is required to compile the native Liquid Glass composer)
+- The app deployment target remains iOS 17; iOS 17–25 use the documented material fallback
 - XcodeGen
 
 ## Generate and open
@@ -25,6 +26,6 @@ xcodebuild -project OriginChat.xcodeproj \
 ```
 
 ## Current scope
-The current milestone is a UI prototype. Message submission only adds the user's message to local in-memory state. There is no model inference, API client, account system, cloud history, or attachment/voice processing yet.
+The current iOS client has a native SwiftUI chat UI and an ORIGIN API client. The API can authenticate and list available models; actual chat inference remains unavailable until the inference runtime is connected. Conversation history is in-memory only, and attachment/voice processing is not implemented.
 
-The iOS input surface uses SwiftUI materials and native controls. Keep the chat composer and navigation native when connecting the future ORIGIN API.
+On iOS 26 and newer, the floating chat composer uses SwiftUI's native `.glassEffect(.regular.interactive(), in:)` Liquid Glass API. On iOS 17–25 it falls back to `.regularMaterial`. Keep the composer independent from the full-width bottom safe-area background.
