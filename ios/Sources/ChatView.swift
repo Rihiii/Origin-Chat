@@ -564,54 +564,7 @@ struct ChatView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
         }
-        .background {
-            RoundedRectangle(cornerRadius: 27, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 27, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(0.105),
-                                    Color.white.opacity(0.035),
-                                    Color(red: 0.10, green: 0.42, blue: 0.38).opacity(0.13)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 27, style: .continuous)
-                .stroke(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(0.30),
-                            Color.white.opacity(0.085),
-                            Color(red: 0.43, green: 0.88, blue: 0.77)
-                                .opacity(composerExpanded ? 0.52 : 0.25)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.9
-                )
-        }
-        .overlay(alignment: .top) {
-            Capsule()
-                .fill(Color.white.opacity(0.24))
-                .frame(height: 1)
-                .padding(.horizontal, 30)
-                .padding(.top, 1)
-        }
-        .shadow(color: .black.opacity(composerExpanded ? 0.34 : 0.25), radius: composerExpanded ? 24 : 17, y: 8)
-        .shadow(
-            color: Color(red: 0.20, green: 0.72, blue: 0.62).opacity(composerExpanded ? 0.13 : 0.07),
-            radius: composerExpanded ? 20 : 12,
-            y: 2
-        )
-        .scaleEffect(composerExpanded ? 1.012 : 1)
+        .modifier(OriginLiquidGlassSurface())
         .animation(.spring(response: 0.34, dampingFraction: 0.80), value: composerExpanded)
         .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.16)
@@ -769,6 +722,25 @@ struct ChatView: View {
             ])
         }
         return answer
+    }
+}
+
+
+/// Uses Apple's system Liquid Glass on iOS 26 and later.
+/// Earlier supported OS versions retain a native system material fallback.
+private struct OriginLiquidGlassSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(
+                .regular.interactive(),
+                in: RoundedRectangle(cornerRadius: 27, style: .continuous)
+            )
+        } else {
+            content.background(
+                .ultraThinMaterial,
+                in: RoundedRectangle(cornerRadius: 27, style: .continuous)
+            )
+        }
     }
 }
 
