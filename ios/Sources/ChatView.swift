@@ -499,102 +499,137 @@ struct ChatView: View {
     }
 
     private var composer: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 7) {
-                Circle()
-                    .fill(Color(red: 0.42, green: 0.87, blue: 0.75))
-                    .frame(width: 5, height: 5)
-                    .shadow(color: Color(red: 0.42, green: 0.87, blue: 0.75).opacity(0.55), radius: 5)
-                Text("NEW INPUT")
-                    .font(.system(size: 8, weight: .medium, design: .monospaced))
-                    .tracking(1.4)
-                    .foregroundStyle(Color(red: 0.57, green: 0.80, blue: 0.73))
-                Spacer()
-                Text("RETURN TO TRANSMIT")
-                    .font(.system(size: 7, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(.white.opacity(0.28))
-            }
-
-            TextField("ORIGINに指示、質問、アイデアを入力...", text: $draft, axis: .vertical)
-                .font(.system(size: 14))
-                .lineLimit(1...5)
-                .focused($inputFocused)
-                .padding(.vertical, 3)
-                .submitLabel(.send)
-                .onSubmit(send)
-                .foregroundStyle(.white.opacity(0.96))
-
-            Rectangle()
-                .fill(Color(red: 0.25, green: 0.51, blue: 0.48).opacity(0.24))
-                .frame(height: 0.5)
-
-            HStack(spacing: 14) {
+        VStack(spacing: 0) {
+            HStack(alignment: .bottom, spacing: 9) {
                 Button { showAttachmentMenu = true } label: {
-                    Label("添付", systemImage: "paperclip")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(Color(red: 0.55, green: 0.73, blue: 0.69))
+                    Image(systemName: "plus")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.88))
+                        .frame(width: 36, height: 36)
+                        .background(Color.white.opacity(0.075), in: Circle())
+                        .overlay(Circle().stroke(Color.white.opacity(0.13), lineWidth: 0.8))
                 }
                 .accessibilityLabel("添付")
 
+                TextField(text: $draft, axis: .vertical) {
+                    Text("ORIGINにメッセージ")
+                        .foregroundStyle(Color.white.opacity(0.42))
+                }
+                .font(.system(size: 15))
+                .lineLimit(1...5)
+                .focused($inputFocused)
+                .submitLabel(.send)
+                .onSubmit(send)
+                .tint(Color(red: 0.48, green: 0.91, blue: 0.80))
+                .foregroundStyle(.white.opacity(0.97))
+                .frame(minHeight: 36)
+                .padding(.vertical, 5)
+
                 Button { showVoiceNotice = true } label: {
-                    Label("音声", systemImage: "mic")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(Color(red: 0.55, green: 0.73, blue: 0.69))
+                    Image(systemName: "mic")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.82))
+                        .frame(width: 34, height: 36)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("音声入力")
 
-                Spacer()
-
                 Button(action: send) {
-                    HStack(spacing: 8) {
-                        Text("TRANSMIT")
-                            .font(.system(size: 8, weight: .semibold, design: .monospaced))
-                            .tracking(1.1)
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundStyle(Color(red: 0.80, green: 0.97, blue: 0.90))
-                    .padding(.horizontal, 13)
-                    .frame(height: 34)
-                    .background(Color(red: 0.08, green: 0.29, blue: 0.27), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(red: 0.34, green: 0.69, blue: 0.61).opacity(0.38), lineWidth: 1))
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.025, green: 0.105, blue: 0.095))
+                        .frame(width: 38, height: 38)
+                        .background(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.61, green: 0.96, blue: 0.84),
+                                    Color(red: 0.34, green: 0.79, blue: 0.69)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: Circle()
+                        )
+                        .overlay(Circle().stroke(Color.white.opacity(0.30), lineWidth: 0.8))
+                        .shadow(
+                            color: Color(red: 0.30, green: 0.85, blue: 0.72).opacity(0.24),
+                            radius: 9,
+                            y: 2
+                        )
                 }
                 .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.42 : 1)
+                .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.48 : 1)
                 .accessibilityLabel("送信")
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(Color(red: 0.045, green: 0.14, blue: 0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: 27, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 27, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(0.105),
+                                    Color.white.opacity(0.035),
+                                    Color(red: 0.10, green: 0.42, blue: 0.38).opacity(0.13)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+        }
         .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color(red: 0.28, green: 0.62, blue: 0.56).opacity(composerExpanded ? 0.55 : 0.29), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 27, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.30),
+                            Color.white.opacity(0.085),
+                            Color(red: 0.43, green: 0.88, blue: 0.77)
+                                .opacity(composerExpanded ? 0.52 : 0.25)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.9
+                )
         }
-        .shadow(color: .black.opacity(composerExpanded ? 0.33 : 0.2), radius: composerExpanded ? 20 : 12, y: 6)
-        .scaleEffect(composerExpanded ? 1.008 : 1)
-        .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
+        .overlay(alignment: .top) {
+            Capsule()
+                .fill(Color.white.opacity(0.24))
+                .frame(height: 1)
+                .padding(.horizontal, 30)
+                .padding(.top, 1)
+        }
+        .shadow(color: .black.opacity(composerExpanded ? 0.34 : 0.25), radius: composerExpanded ? 24 : 17, y: 8)
+        .shadow(
+            color: Color(red: 0.20, green: 0.72, blue: 0.62).opacity(composerExpanded ? 0.13 : 0.07),
+            radius: composerExpanded ? 20 : 12,
+            y: 2
+        )
+        .scaleEffect(composerExpanded ? 1.012 : 1)
+        .animation(.spring(response: 0.34, dampingFraction: 0.80), value: composerExpanded)
         .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.12)
+            LongPressGesture(minimumDuration: 0.16)
                 .onChanged { _ in
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
                         composerExpanded = true
                     }
                 }
                 .onEnded { _ in
-                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
                         composerExpanded = inputFocused
                     }
                 }
         )
         .padding(.horizontal, 13)
-        .padding(.top, 9)
-        .padding(.bottom, 8)
-        .background(Color(red: 0.035, green: 0.105, blue: 0.115))
-        .overlay(alignment: .top) {
-            Rectangle().fill(Color(red: 0.27, green: 0.52, blue: 0.49).opacity(0.22)).frame(height: 0.5)
-        }
+        .padding(.top, 10)
+        .padding(.bottom, 9)
+        .background(Color.clear)
     }
 
     private var sidebar: some View {
