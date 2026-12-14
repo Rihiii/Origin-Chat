@@ -8,8 +8,8 @@ private enum OriginModel: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .architect: return "Origin Architect"
-        case .oracle: return "Origin Oracle"
+        case .architect: return "ORIGIN Architect"
+        case .oracle: return "ORIGIN Oracle"
         }
     }
     var subtitle: String {
@@ -282,9 +282,57 @@ struct ChatView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.55))
                 .padding(.top, 2)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                suggestionButton(
+                    title: "考えを深める",
+                    detail: "複雑なテーマを整理する",
+                    prompt: "複雑なテーマを整理して、重要な論点を一緒に考えてください。"
+                )
+                suggestionButton(
+                    title: "文章をつくる",
+                    detail: "自然で伝わる文章にする",
+                    prompt: "この文章を自然で伝わりやすい形に整えてください。"
+                )
+                suggestionButton(
+                    title: "アイデアを広げる",
+                    detail: "新しい視点を見つける",
+                    prompt: "このアイデアを発展させるための新しい視点を提案してください。"
+                )
+            }
+            .frame(maxWidth: 480)
+            .padding(.top, 14)
+
             Spacer(minLength: 20)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func suggestionButton(title: String, detail: String, prompt: String) -> some View {
+        Button {
+            draft = prompt
+            inputFocused = true
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.92))
+                Text(detail)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.56))
+            }
+            .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
+            .padding(12)
+            .background(
+                Color.white.opacity(0.045),
+                in: RoundedRectangle(cornerRadius: 15, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(.white.opacity(0.09), lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func messageView(_ message: ChatMessage) -> some View {
@@ -452,7 +500,7 @@ struct ChatView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
 
