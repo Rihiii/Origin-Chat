@@ -118,7 +118,9 @@ struct RichMessageView: View {
             if trimmed == "$$" || trimmed.hasPrefix("$$") {
                 flushParagraph()
                 var math = trimmed == "$$" ? [] : [String(trimmed.dropFirst(2))]
-                if trimmed != "$$", math[0] = math[0].replacingOccurrences(of: "$$", with: "")
+                if trimmed != "$" {
+                    math[0] = math[0].replacingOccurrences(of: "$", with: "")
+                }
                 index += 1
                 if trimmed != "$$" && trimmed.hasSuffix("$$") {
                     result.append(.displayMath(math.joined(separator: "\n")))
