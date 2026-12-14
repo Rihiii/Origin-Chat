@@ -252,27 +252,49 @@ private struct InlineRichText: View {
     }
 
     private static func words(_ value: String) -> [Token] {
-        let parts = value.split(omittingEmptySubsequences: false, whereSeparator: { $0.isWhitespace })
-        return parts.enumerated().map { index, part in
-            let suffix = index < parts.count - 1 ? " " : ""
-            return .word(String(part) + suffix)
-        }.filter {
-            if case .word(let value) = $0 { return !value.isEmpty }
-            return true
+        var result: [Token] = []
+        var buffer = ""
+        var count = 0
+        func flush(_ suffix: String = "") {
+            if !buffer.isEmpty {
+                result.append(.word(buffer + suffix))
+                buffer = ""
+                count = 0
+            }
         }
+        for character in value {
+            if character.isWhitespace {
+                flush(String(character))
+                continue
+            }
+            buffer.append(character)
+            count += 1
+            // Japanese and other unspaced text must wrap instead of overflowing the chat width.
+            if count >= 10 { flush() }
+        }
+        flush()
+        return result
     }
 
     var body: some View {
-        InlineFlowLayout(spacing: 2, lineSpacing: 4) {
-            ForEach(tokens) { token in
-                switch token {
-                case .word(let value):
-                    Text(Self.markdown(value))
-                        .font(.system(size: size, weight: weight))
-                        .foregroundStyle(color)
-                        .fixedSize()
-                case .math(let latex):
-                    MathFormulaView(latex: latex, display: false, fontSize: size + 1)
+        if !tokens.contains(where: { if case .math = $0 { return true }; return false }) {
+            Text(Self.markdown(text))
+                .font(.system(size: size, weight: weight))
+                .foregroundStyle(color)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            InlineFlowLayout(spacing: 2, lineSpacing: 4) {
+                ForEach(Array(tokens.enumerated()), id: \.offset) { _, token in
+                    switch token {
+                    case .word(let value):
+                        Text(Self.markdown(value))
+                            .font(.system(size: size, weight: weight))
+                            .foregroundStyle(color)
+                            .fixedSize()
+                    case .math(let latex):
+                        MathFormulaView(latex: latex, display: false, fontSize: size + 1)
+                    }
                 }
             }
         }
