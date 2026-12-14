@@ -107,7 +107,7 @@ struct ChatView: View {
     @State private var apiError: String?
     @FocusState private var inputFocused: Bool
 
-    private let pageBackground = Color(red: 0.055, green: 0.058, blue: 0.07)
+    private let pageBackground = Color(red: 0.025, green: 0.075, blue: 0.085)
 
     var body: some View {
         ZStack {
@@ -159,62 +159,88 @@ struct ChatView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 9) {
-            Button { showSidebar = true } label: {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 19, weight: .medium))
-                    .frame(width: 40, height: 42)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("メニュー")
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Button { showSidebar = true } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(Color(red: 0.56, green: 0.78, blue: 0.74))
+                        .frame(width: 38, height: 40)
+                        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 11))
+                }
+                .accessibilityLabel("メニュー")
 
-            Menu {
-                ForEach(OriginModel.allCases) { item in
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.18)) { model = item }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("ORIGIN SPACE")
+                        .font(.system(size: 8, weight: .medium, design: .monospaced))
+                        .tracking(2.0)
+                        .foregroundStyle(Color(red: 0.48, green: 0.73, blue: 0.68))
+
+                    Menu {
+                        ForEach(OriginModel.allCases) { item in
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.18)) { model = item }
+                            } label: {
+                                let available = availableModelIDs.contains(item.rawValue)
+                                let title = available ? item.title : "\(item.title)（未接続）"
+                                if model == item {
+                                    Label(title, systemImage: "checkmark")
+                                } else {
+                                    Text(title)
+                                }
+                            }
+                            .disabled(!availableModelIDs.contains(item.rawValue))
+                        }
                     } label: {
-                        let available = availableModelIDs.contains(item.rawValue)
-                        let title = available ? item.title : "\(item.title)（未接続）"
-                        if model == item {
-                            Label(title, systemImage: "checkmark")
-                        } else {
-                            Text(title)
+                        HStack(spacing: 7) {
+                            Image(systemName: "point.3.connected.trianglepath.dotted")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(Color(red: 0.48, green: 0.86, blue: 0.76))
+                            Text(model.title)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.95))
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.45))
                         }
                     }
-                    .disabled(!availableModelIDs.contains(item.rawValue))
+                    .accessibilityLabel("モデルを選択")
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(model.title).font(.system(size: 15, weight: .semibold))
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("CLIENT")
+                        .font(.system(size: 7, weight: .medium, design: .monospaced))
+                        .tracking(1.4)
+                        .foregroundStyle(.white.opacity(0.34))
+                    Text("PREVIEW")
+                        .font(.system(size: 8, weight: .medium, design: .monospaced))
+                        .tracking(1.1)
+                        .foregroundStyle(Color(red: 0.78, green: 0.67, blue: 0.47))
                 }
-                .foregroundStyle(.primary)
-                .frame(height: 42)
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel("モデルを選択")
 
-            Spacer()
-
-            Button {
-                messages.removeAll()
-                draft = ""
-                inputFocused = false
-            } label: {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 18))
-                    .frame(width: 40, height: 42)
+                Button {
+                    messages.removeAll()
+                    draft = ""
+                    inputFocused = false
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Color(red: 0.66, green: 0.88, blue: 0.81))
+                        .frame(width: 36, height: 36)
+                        .background(Color(red: 0.08, green: 0.19, blue: 0.20), in: RoundedRectangle(cornerRadius: 11))
+                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color(red: 0.25, green: 0.56, blue: 0.51).opacity(0.35), lineWidth: 1))
+                }
+                .accessibilityLabel("新しいチャット")
             }
-            .accessibilityLabel("新しいチャット")
+            .padding(.horizontal, 15)
+            .padding(.top, 7)
+            .padding(.bottom, 10)
         }
-        .foregroundStyle(.white.opacity(0.94))
-        .padding(.horizontal, 12)
-        .padding(.top, 2)
-        .padding(.bottom, 5)
-        .background(.ultraThinMaterial)
+        .background(Color(red: 0.035, green: 0.105, blue: 0.115))
         .overlay(alignment: .bottom) {
-            Rectangle().fill(.white.opacity(0.07)).frame(height: 0.5)
+            Rectangle().fill(Color(red: 0.27, green: 0.52, blue: 0.49).opacity(0.26)).frame(height: 0.5)
         }
     }
 
@@ -261,51 +287,151 @@ struct ChatView: View {
     }
 
     private var welcome: some View {
-        VStack(spacing: 13) {
-            Spacer(minLength: 20)
-            Image(systemName: "sparkles")
-                .font(.system(size: 25, weight: .medium))
-                .foregroundStyle(Color(red: 0.78, green: 0.71, blue: 1))
-                .frame(width: 58, height: 58)
-                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 19))
-                .overlay(RoundedRectangle(cornerRadius: 19).stroke(.white.opacity(0.1), lineWidth: 1))
+        VStack(alignment: .leading, spacing: 17) {
+            HStack(spacing: 8) {
+                Capsule()
+                    .fill(Color(red: 0.40, green: 0.84, blue: 0.73))
+                    .frame(width: 22, height: 1)
+                Text("INTELLIGENCE INTERFACE")
+                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .tracking(1.8)
+                    .foregroundStyle(Color(red: 0.55, green: 0.74, blue: 0.70))
+                Spacer()
+                Text("01 / 04")
+                    .font(.system(size: 8, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.27))
+            }
+            .padding(.top, 24)
 
-            Text("何から始めましょうか？")
-                .font(.system(size: 25, weight: .semibold, design: .rounded))
-                .multilineTextAlignment(.center)
+            HStack(alignment: .center, spacing: 2) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("思考の、その先へ。")
+                        .font(.system(size: 29, weight: .medium, design: .rounded))
+                        .tracking(0.3)
+                        .foregroundStyle(Color(red: 0.88, green: 0.96, blue: 0.92))
+                        .fixedSize(horizontal: false, vertical: true)
 
-            Text("ORIGINと一緒に、思考を深めましょう。")
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
+                    Text("問いを起点に、知識をつなぎ、まだ見えていない答えへ。")
+                        .font(.system(size: 12))
+                        .lineSpacing(5)
+                        .foregroundStyle(Color(red: 0.58, green: 0.72, blue: 0.69))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
-            Text(model.subtitle)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.55))
-                .padding(.top, 2)
+                Spacer(minLength: 0)
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+                ZStack {
+                    Circle()
+                        .stroke(Color(red: 0.30, green: 0.70, blue: 0.63).opacity(0.26), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
+                        .frame(width: 112, height: 112)
+                    Circle()
+                        .stroke(Color(red: 0.42, green: 0.82, blue: 0.73).opacity(0.34), lineWidth: 1)
+                        .frame(width: 83, height: 83)
+                        .rotation3DEffect(.degrees(58), axis: (x: 1, y: 0, z: 0))
+                    RoundedRectangle(cornerRadius: 23, style: .continuous)
+                        .fill(LinearGradient(
+                            colors: [Color(red: 0.16, green: 0.40, blue: 0.39), Color(red: 0.04, green: 0.16, blue: 0.18)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ))
+                        .overlay(RoundedRectangle(cornerRadius: 23).stroke(Color(red: 0.48, green: 0.85, blue: 0.74).opacity(0.45), lineWidth: 1))
+                        .frame(width: 55, height: 55)
+                        .rotationEffect(.degrees(45))
+                        .shadow(color: Color(red: 0.22, green: 0.78, blue: 0.65).opacity(0.20), radius: 20)
+                    Image(systemName: "point.3.connected.trianglepath.dotted")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(Color(red: 0.72, green: 0.96, blue: 0.87))
+                }
+                .frame(width: 126, height: 138)
+                .accessibilityHidden(true)
+            }
+            .padding(.top, 6)
+
+            HStack(spacing: 7) {
+                Text("ORIGIN CONVERSATION ENGINE")
+                Text("◆").foregroundStyle(Color(red: 0.46, green: 0.85, blue: 0.73))
+                Text("VERSION 0.1 / PREVIEW")
+            }
+            .font(.system(size: 7, weight: .medium, design: .monospaced))
+            .tracking(0.7)
+            .foregroundStyle(Color(red: 0.36, green: 0.56, blue: 0.55))
+
+            HStack(spacing: 11) {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+                    .font(.system(size: 19))
+                    .foregroundStyle(Color(red: 0.48, green: 0.88, blue: 0.77))
+                    .frame(width: 42, height: 42)
+                    .background(Color(red: 0.07, green: 0.22, blue: 0.22), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("ACTIVE MODULE")
+                        .font(.system(size: 7, weight: .medium, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundStyle(Color(red: 0.51, green: 0.74, blue: 0.68))
+                    Text(model.title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.88, green: 0.96, blue: 0.92))
+                    Text(model.subtitle)
+                        .font(.system(size: 9))
+                        .foregroundStyle(Color(red: 0.54, green: 0.69, blue: 0.66))
+                }
+                Spacer(minLength: 2)
+                Text("CLIENT\nSELECTED")
+                    .font(.system(size: 7, weight: .medium, design: .monospaced))
+                    .tracking(0.5)
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(Color(red: 0.75, green: 0.68, blue: 0.50))
+            }
+            .padding(12)
+            .background(
+                LinearGradient(
+                    colors: [Color(red: 0.08, green: 0.22, blue: 0.22), Color(red: 0.045, green: 0.13, blue: 0.16)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                ),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(red: 0.28, green: 0.61, blue: 0.55).opacity(0.28), lineWidth: 1))
+
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("STARTING POINT")
+                        .font(.system(size: 7, weight: .medium, design: .monospaced))
+                        .tracking(1.3)
+                        .foregroundStyle(Color(red: 0.48, green: 0.68, blue: 0.65))
+                    Text("どこから始めますか？")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color(red: 0.85, green: 0.94, blue: 0.90))
+                }
+                Spacer()
+                Text("CHOOSE A DIRECTION ↘")
+                    .font(.system(size: 7, design: .monospaced))
+                    .tracking(0.4)
+                    .foregroundStyle(Color(red: 0.43, green: 0.65, blue: 0.62))
+            }
+            .padding(.top, 5)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                 suggestionButton(
                     title: "考えを深める",
-                    detail: "複雑なテーマを整理する",
+                    detail: "複雑なテーマをほどく",
                     prompt: "複雑なテーマを整理して、重要な論点を一緒に考えてください。"
                 )
                 suggestionButton(
-                    title: "文章をつくる",
-                    detail: "自然で伝わる文章にする",
+                    title: "文章を組み立てる",
+                    detail: "伝えたいことを形にする",
                     prompt: "この文章を自然で伝わりやすい形に整えてください。"
                 )
                 suggestionButton(
-                    title: "アイデアを広げる",
+                    title: "可能性を探る",
                     detail: "新しい視点を見つける",
-                    prompt: "このアイデアを発展させるための新しい視点を提案してください。"
+                    prompt: "このアイデアを異なる視点から発展させる方法を考えてください。"
                 )
             }
-            .frame(maxWidth: 480)
-            .padding(.top, 14)
 
-            Spacer(minLength: 20)
+            Spacer(minLength: 16)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 20)
     }
 
     private func suggestionButton(title: String, detail: String, prompt: String) -> some View {
@@ -314,153 +440,160 @@ struct ChatView: View {
             inputFocused = true
         } label: {
             VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("PROMPT / 0\(detail.count % 3 + 1)")
+                        .font(.system(size: 7, weight: .medium, design: .monospaced))
+                        .tracking(0.7)
+                        .foregroundStyle(Color(red: 0.43, green: 0.71, blue: 0.66))
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(Color(red: 0.48, green: 0.82, blue: 0.72))
+                }
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.92))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.88, green: 0.95, blue: 0.92))
                 Text(detail)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.56))
+                    .font(.system(size: 9))
+                    .foregroundStyle(Color(red: 0.55, green: 0.70, blue: 0.67))
+                    .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
-            .padding(12)
-            .background(
-                Color.white.opacity(0.045),
-                in: RoundedRectangle(cornerRadius: 15, style: .continuous)
-            )
+            .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
+            .padding(10)
+            .background(Color(red: 0.055, green: 0.16, blue: 0.17), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .stroke(.white.opacity(0.09), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .stroke(Color(red: 0.28, green: 0.58, blue: 0.53).opacity(0.28), lineWidth: 1)
             }
         }
         .buttonStyle(.plain)
     }
 
     private func messageView(_ message: ChatMessage) -> some View {
-        Group {
-            if message.role == "user" {
-                HStack {
-                    Spacer(minLength: 42)
-                    Text(message.content)
-                        .font(.system(size: 15))
-                        .lineSpacing(5)
-                        .foregroundStyle(.white.opacity(0.96))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 11)
-                        .background(
-                            Color.white.opacity(0.105),
-                            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        )
-                        .textSelection(.enabled)
-                }
-            } else {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.78, green: 0.71, blue: 1))
-                        .frame(width: 27, height: 27)
-                        .background(.white.opacity(0.07), in: Circle())
-                    Text(message.content)
-                        .font(.system(size: 15))
-                        .lineSpacing(5)
-                        .foregroundStyle(.white.opacity(0.94))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                }
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                Rectangle()
+                    .fill(message.role == "user" ? Color(red: 0.40, green: 0.84, blue: 0.73) : Color(red: 0.72, green: 0.75, blue: 0.98))
+                    .frame(width: 3, height: 13)
+                Text(message.role == "user" ? "USER INPUT" : "ORIGIN RESPONSE")
+                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .tracking(1.1)
+                    .foregroundStyle(message.role == "user" ? Color(red: 0.55, green: 0.83, blue: 0.76) : Color(red: 0.72, green: 0.75, blue: 0.98))
             }
+            Text(message.content)
+                .font(.system(size: 14))
+                .lineSpacing(6)
+                .foregroundStyle(.white.opacity(0.94))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
         }
-        .frame(maxWidth: .infinity)
+        .padding(15)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(red: 0.045, green: 0.13, blue: 0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(message.role == "user" ? Color(red: 0.40, green: 0.84, blue: 0.73) : Color(red: 0.72, green: 0.75, blue: 0.98))
+                .frame(width: 2)
+                .padding(.vertical, 13)
+        }
     }
 
     private var composer: some View {
-        VStack(spacing: 7) {
-            HStack(alignment: .bottom, spacing: 7) {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(Color(red: 0.42, green: 0.87, blue: 0.75))
+                    .frame(width: 5, height: 5)
+                    .shadow(color: Color(red: 0.42, green: 0.87, blue: 0.75).opacity(0.55), radius: 5)
+                Text("NEW INPUT")
+                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundStyle(Color(red: 0.57, green: 0.80, blue: 0.73))
+                Spacer()
+                Text("RETURN TO TRANSMIT")
+                    .font(.system(size: 7, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(.white.opacity(0.28))
+            }
+
+            TextField("ORIGINに指示、質問、アイデアを入力...", text: $draft, axis: .vertical)
+                .font(.system(size: 14))
+                .lineLimit(1...5)
+                .focused($inputFocused)
+                .padding(.vertical, 3)
+                .submitLabel(.send)
+                .onSubmit(send)
+                .foregroundStyle(.white.opacity(0.96))
+
+            Rectangle()
+                .fill(Color(red: 0.25, green: 0.51, blue: 0.48).opacity(0.24))
+                .frame(height: 0.5)
+
+            HStack(spacing: 14) {
                 Button { showAttachmentMenu = true } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 19, weight: .medium))
-                        .frame(width: 35, height: 38)
-                        .contentShape(Rectangle())
+                    Label("添付", systemImage: "paperclip")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Color(red: 0.55, green: 0.73, blue: 0.69))
                 }
                 .accessibilityLabel("添付")
 
-                TextField("メッセージを送信する", text: $draft, axis: .vertical)
-                    .font(.system(size: 15))
-                    .lineLimit(1...6)
-                    .focused($inputFocused)
-                    .padding(.vertical, 9)
-                    .submitLabel(.send)
-                    .onSubmit(send)
-
                 Button { showVoiceNotice = true } label: {
-                    Image(systemName: "mic")
-                        .font(.system(size: 19))
-                        .frame(width: 33, height: 38)
-                        .contentShape(Rectangle())
+                    Label("音声", systemImage: "mic")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Color(red: 0.55, green: 0.73, blue: 0.69))
                 }
                 .accessibilityLabel("音声入力")
 
+                Spacer()
+
                 Button(action: send) {
-                    Group {
-                        if isSending {
-                            ProgressView().tint(.black)
-                        } else {
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 15, weight: .bold))
-                        }
+                    HStack(spacing: 8) {
+                        Text("TRANSMIT")
+                            .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                            .tracking(1.1)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(.black)
-                    .frame(width: 34, height: 34)
-                    .background(.white, in: Circle())
+                    .foregroundStyle(Color(red: 0.80, green: 0.97, blue: 0.90))
+                    .padding(.horizontal, 13)
+                    .frame(height: 34)
+                    .background(Color(red: 0.08, green: 0.29, blue: 0.27), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(red: 0.34, green: 0.69, blue: 0.61).opacity(0.38), lineWidth: 1))
                 }
                 .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1)
-                .padding(.bottom, 2)
+                .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.42 : 1)
                 .accessibilityLabel("送信")
             }
-            .foregroundStyle(.white.opacity(0.94))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 7)
-            .background(.regularMaterial, in: RoundedRectangle(
-                cornerRadius: composerExpanded ? 29 : 25, style: .continuous
-            ))
-            .overlay {
-                RoundedRectangle(cornerRadius: composerExpanded ? 29 : 25, style: .continuous)
-                    .stroke(.white.opacity(composerExpanded ? 0.2 : 0.13), lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(0.3), radius: composerExpanded ? 22 : 16, y: 7)
-            .scaleEffect(composerExpanded ? 1.012 : 1)
-            .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.12)
-                    .onChanged { _ in
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                            composerExpanded = true
-                        }
-                    }
-                    .onEnded { _ in
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                            composerExpanded = inputFocused
-                        }
-                    }
-            )
-            .simultaneousGesture(
-                TapGesture().onEnded {
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Color(red: 0.045, green: 0.14, blue: 0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Color(red: 0.28, green: 0.62, blue: 0.56).opacity(composerExpanded ? 0.55 : 0.29), lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(composerExpanded ? 0.33 : 0.2), radius: composerExpanded ? 20 : 12, y: 6)
+        .scaleEffect(composerExpanded ? 1.008 : 1)
+        .animation(.spring(response: 0.32, dampingFraction: 0.78), value: composerExpanded)
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.12)
+                .onChanged { _ in
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
                         composerExpanded = true
                     }
                 }
-            )
-
-            Text("ORIGINは誤った情報を生成する場合があります。重要な内容は確認してください。")
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
-                .multilineTextAlignment(.center)
-        }
+                .onEnded { _ in
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                        composerExpanded = inputFocused
+                    }
+                }
+        )
         .padding(.horizontal, 13)
         .padding(.top, 9)
         .padding(.bottom, 8)
-        .background(.ultraThinMaterial)
+        .background(Color(red: 0.035, green: 0.105, blue: 0.115))
         .overlay(alignment: .top) {
-            Rectangle().fill(.white.opacity(0.055)).frame(height: 0.5)
+            Rectangle().fill(Color(red: 0.27, green: 0.52, blue: 0.49).opacity(0.22)).frame(height: 0.5)
         }
     }
 
