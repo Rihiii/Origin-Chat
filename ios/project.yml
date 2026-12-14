@@ -8,12 +8,19 @@ settings:
     SWIFT_VERSION: "5.9"
     PRODUCT_BUNDLE_IDENTIFIER: ai.origin.chat
     TARGETED_DEVICE_FAMILY: "1"
+packages:
+  SwiftMath:
+    url: https://github.com/mgriebling/SwiftMath.git
+    from: 1.7.3
 targets:
   OriginChat:
     type: application
     platform: iOS
     sources:
       - path: Sources
+    dependencies:
+      - package: SwiftMath
+        product: SwiftMath
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

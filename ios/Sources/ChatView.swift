@@ -480,12 +480,18 @@ struct ChatView: View {
                     .tracking(1.1)
                     .foregroundStyle(message.role == "user" ? Color(red: 0.55, green: 0.83, blue: 0.76) : Color(red: 0.72, green: 0.75, blue: 0.98))
             }
-            Text(message.content)
-                .font(.system(size: 14))
-                .lineSpacing(6)
-                .foregroundStyle(.white.opacity(0.94))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
+            if message.role == "assistant" {
+                RichMessageView(content: message.content)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            } else {
+                Text(message.content)
+                    .font(.system(size: 14))
+                    .lineSpacing(6)
+                    .foregroundStyle(.white.opacity(0.94))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
         }
         .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -694,10 +700,23 @@ struct ChatView: View {
         request.timeoutInterval = 180
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let renderingGuide = CompletionMessage(
+            role: "system",
+            content: """
+            ORIGINの回答表示ガイド:
+            - 数式はLaTeXで記述し、インラインは $...$ または \\( ... \\)、独立した式は $...$ または \\[...\\] を使う。
+            - 比較・推移・数値変化など、視覚化が理解を助ける場合だけ、次のJSONコードブロックを使う。
+              グラフ: \`\`\`chart の後に { "type":"line" または "bar", "title":"タイトル", "xLabel":"横軸", "yLabel":"縦軸", "data":[{"label":"項目","value":数値}] } を記述し、最後に \`\`\` で閉じる。
+              進捗: \`\`\`progress の後に { "value":0から100, "label":"進捗名", "detail":"補足", "style":"ring" または "bar" } を記述し、最後に \`\`\` で閉じる。
+            - 進捗値やグラフ数値は、会話中で根拠がある場合だけ表示し、推測で作らない。
+            - 見出し、箇条書き、表、コードブロックはMarkdownを使い、簡潔で読みやすく構成する。
+            - 視覚化が不要な回答では通常の文章を使い、グラフや進捗カードを無理に追加しない。
+            """
+        )
         let payload = CompletionRequest(
             model: model.rawValue,
-            messages: messages.map { CompletionMessage(role: $0.role, content: $0.content) },
-            max_tokens: 128,
+            messages: [renderingGuide] + messages.map { CompletionMessage(role: $0.role, content: $0.content) },
+            max_tokens: 3072,
             temperature: 0.7,
             stream: false
         )
