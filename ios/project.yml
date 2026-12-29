@@ -18,8 +18,8 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-    resources:
       - path: Resources/origin-ondevice-cycle154.bin
+        buildPhase: resources
     dependencies:
       - package: SwiftMath
         product: SwiftMath
