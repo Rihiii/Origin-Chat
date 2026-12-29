@@ -30,13 +30,31 @@ private struct ChatMessage: Identifiable {
 /// Architect/Oracle selection is UI-only for now; both use this model.
 private enum OnDeviceEngine {
     private static var runtime: ORIGINOnDeviceRuntime?
+    private static var loadedCycle: Int?
     private static let lock = NSLock()
+
+    /// Switches the active model to already-downloaded data.
+    static func activate(cycle: Int, data: Data) throws {
+        let newRuntime = try ORIGINOnDeviceRuntime(data: data)
+        lock.lock()
+        defer { lock.unlock() }
+        runtime = newRuntime
+        loadedCycle = cycle
+    }
 
     static func reply(history: [(role: String, content: String)]) throws -> String {
         lock.lock()
         defer { lock.unlock() }
-        if runtime == nil {
-            runtime = try ORIGINOnDeviceRuntime.loadBundled()
+        let wanted = ORIGINModelStore.selectedCycle
+        if runtime == nil || loadedCycle != wanted {
+            if let cached = ORIGINModelStore.cachedData(cycle: wanted),
+               let loaded = try? ORIGINOnDeviceRuntime(data: cached) {
+                runtime = loaded
+                loadedCycle = wanted
+            } else {
+                runtime = try ORIGINOnDeviceRuntime.loadBundled()
+                loadedCycle = ORIGINModelStore.bundledCycle
+            }
         }
         guard let runtime else {
             throw NSError(domain: "ORIGINOnDevice", code: 3, userInfo: [
@@ -639,7 +657,7 @@ struct ChatView: View {
                         showSidebar = false
                         showSettings = true
                     } label: {
-                        Label("API接続設定", systemImage: "gearshape")
+                        Label("設定（モデル番号・API接続）", systemImage: "gearshape")
                     }
                 }
             }
@@ -794,10 +812,31 @@ private struct APISettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editedURL = ""
     @State private var editedKey = ""
+    @State private var cycleText = ""
+    @State private var currentCycle = ORIGINModelStore.selectedCycle
+    @State private var modelStatus: String?
+    @State private var isDownloading = false
 
     var body: some View {
         NavigationStack {
             Form {
+                Section("端末内モデル") {
+                    Text("現在使用中: 第\(currentCycle)サイクル")
+                    HStack {
+                        TextField("モデル番号（例: 157）", text: $cycleText)
+                            .keyboardType(.numberPad)
+                        Button(isDownloading ? "取得中…" : "このモデルを使う") {
+                            applyModel()
+                        }
+                        .disabled(isDownloading || Int(cycleText) == nil)
+                    }
+                    Link("優秀モデル一覧と能力を見る", destination: ORIGINModelStore.catalogURL)
+                    if let modelStatus {
+                        Text(modelStatus).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Text("番号を入力すると、そのモデルをダウンロードして以降の生成に使います。ダウンロード済みは再利用されます。同梱の第154は初期値です。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Section("ORIGIN API") {
                     TextField("https://api.example.com", text: $editedURL)
                         .textInputAutocapitalization(.never)
@@ -813,7 +852,7 @@ private struct APISettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("API接続設定")
+            .navigationTitle("設定")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -831,6 +870,27 @@ private struct APISettingsView: View {
             .onAppear {
                 editedURL = baseURL
                 editedKey = apiKey
+                currentCycle = ORIGINModelStore.selectedCycle
+                cycleText = String(currentCycle)
+            }
+        }
+    }
+
+    private func applyModel() {
+        guard let cycle = Int(cycleText) else { return }
+        isDownloading = true
+        modelStatus = "第\(cycle)モデルを取得しています…"
+        Task {
+            defer { isDownloading = false }
+            do {
+                let data = try await ORIGINModelStore.fetchModel(cycle: cycle)
+                try OnDeviceEngine.activate(cycle: cycle, data: data)
+                ORIGINModelStore.selectedCycle = cycle
+                currentCycle = cycle
+                modelStatus = "第\(cycle)モデルに切り替えました。"
+            } catch {
+                modelStatus = error.localizedDescription
+                    + " 現在のモデル（第\(currentCycle)）のままです。"
             }
         }
     }
