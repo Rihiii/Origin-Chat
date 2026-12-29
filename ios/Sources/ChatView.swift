@@ -26,6 +26,30 @@ private struct ChatMessage: Identifiable {
     var content: String
 }
 
+/// On-device ORIGIN inference (bundled cycle154 model).
+/// Architect/Oracle selection is UI-only for now; both use this model.
+private enum OnDeviceEngine {
+    private static var runtime: ORIGINOnDeviceRuntime?
+    private static let lock = NSLock()
+
+    static func reply(history: [(role: String, content: String)]) throws -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        if runtime == nil {
+            runtime = try ORIGINOnDeviceRuntime.loadBundled()
+        }
+        guard let runtime else {
+            throw NSError(domain: "ORIGINOnDevice", code: 3, userInfo: [
+                NSLocalizedDescriptionKey: "端末内モデルを読み込めませんでした。"
+            ])
+        }
+        let messages = history.map {
+            ORIGINOnDeviceRuntime.Message(role: $0.role, content: $0.content)
+        }
+        return runtime.generate(messages: messages) { _ in }
+    }
+}
+
 private struct CompletionRequest: Encodable {
     let model: String
     let messages: [CompletionMessage]
@@ -634,22 +658,23 @@ struct ChatView: View {
     private func send() {
         let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty, !isSending else { return }
-        guard !apiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !apiKey.isEmpty else {
-            apiError = "先にメニュー ＞ API接続設定から、APIのURLとAPIキーを設定してください。"
-            return
-        }
 
         messages.append(ChatMessage(role: "user", content: value))
         draft = ""
         inputFocused = false
         isSending = true
+        let history = messages.map { (role: $0.role, content: $0.content) }
 
         Task {
             defer { isSending = false }
             do {
-                let answer = try await requestCompletion()
-                messages.append(ChatMessage(role: "assistant", content: answer))
+                let answer = try await Task.detached(priority: .userInitiated) {
+                    try OnDeviceEngine.reply(history: history)
+                }.value
+                let text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+                messages.append(ChatMessage(
+                    role: "assistant",
+                    content: text.isEmpty ? "うまく答えられませんでした。もう一度聞いてみてください。" : text))
             } catch {
                 apiError = error.localizedDescription
             }
