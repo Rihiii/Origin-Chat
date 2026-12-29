@@ -792,6 +792,7 @@ struct ChatView: View {
 /// Earlier supported OS versions retain a native system material fallback.
 private struct OriginLiquidGlassSurface: ViewModifier {
     func body(content: Content) -> some View {
+#if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content.glassEffect(
                 .regular.interactive(),
@@ -803,6 +804,16 @@ private struct OriginLiquidGlassSurface: ViewModifier {
                 in: RoundedRectangle(cornerRadius: 27, style: .continuous)
             )
         }
+#else
+        if false {
+            content
+        } else {
+            content.background(
+                .ultraThinMaterial,
+                in: RoundedRectangle(cornerRadius: 27, style: .continuous)
+            )
+        }
+#endif
     }
 }
 
