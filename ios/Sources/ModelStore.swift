@@ -9,7 +9,7 @@ enum ORIGINModelStore {
     static let manifestURL = URL(string:
         "https://raw.githubusercontent.com/Rihiii/Origin-Chat/main/models/manifest.json")!
     static let catalogURL = URL(string:
-        "https://rihiii.github.io/Origin-Chat/models.html")!
+        "https://github.com/Rihiii/Origin-Chat/blob/main/docs/models.md")!
     private static let cycleKey = "origin.ondevice.cycle"
 
     static var selectedCycle: Int {
