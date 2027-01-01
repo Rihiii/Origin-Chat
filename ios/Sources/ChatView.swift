@@ -832,7 +832,7 @@ private struct APISettingsView: View {
         NavigationStack {
             Form {
                 Section("端末内モデル") {
-                    Text("現在使用中: 第\(currentCycle)サイクル")
+                    Text("現在使用中: \(ORIGINModelStore.selectedName ?? "第\(currentCycle)サイクル")（番号 \(currentCycle)）")
                     HStack {
                         TextField("モデル番号（例: 157）", text: $cycleText)
                             .keyboardType(.numberPad)
@@ -890,6 +890,7 @@ private struct APISettingsView: View {
     private func applyModel() {
         guard let cycle = Int(cycleText) else { return }
         isDownloading = true
+        let previousName = ORIGINModelStore.selectedName
         modelStatus = "第\(cycle)モデルを取得しています…"
         Task {
             defer { isDownloading = false }
@@ -898,8 +899,9 @@ private struct APISettingsView: View {
                 try OnDeviceEngine.activate(cycle: cycle, data: data)
                 ORIGINModelStore.selectedCycle = cycle
                 currentCycle = cycle
-                modelStatus = "第\(cycle)モデルに切り替えました。"
+                modelStatus = "\(ORIGINModelStore.selectedName ?? "第\(cycle)モデル")に切り替えました。"
             } catch {
+                ORIGINModelStore.selectedName = previousName
                 modelStatus = error.localizedDescription
                     + " 現在のモデル（第\(currentCycle)）のままです。"
             }

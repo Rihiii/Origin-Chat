@@ -31,6 +31,8 @@ final class ORIGINOnDeviceRuntime {
         }
         let format: String
         let cycle: Int
+        let name: String?
+        let dtype: String?
         let checkpoint_sha256: String
         let config: Config
         let tokenizer: Tokenizer
@@ -38,6 +40,7 @@ final class ORIGINOnDeviceRuntime {
     }
 
     let cycle: Int
+    let displayName: String?
     private let config: Header.Config
     private let weights: [String: [Float]]
     private let pieces: [[UInt8]?]          // byte piece per token id (nil = special/unknown)
@@ -66,22 +69,39 @@ final class ORIGINOnDeviceRuntime {
         guard 12 + headerLength <= data.count else { throw fail("端末内モデルが壊れています。") }
         let header = try JSONDecoder().decode(
             Header.self, from: data.subdata(in: 12..<(12 + headerLength)))
-        guard header.format == "origin-ondevice-v1" else {
+        // v1: float32 tensors. v2: float16 tensors (30M "ORIGIN ASTER"
+        // models; fp32 would exceed GitHub's 100MB per-file limit).
+        // Shapes always come from the header config, so any
+        // dim/layers/heads/feed-forward combination loads.
+        guard header.format == "origin-ondevice-v1"
+                || header.format == "origin-ondevice-v2" else {
             throw fail("未対応の端末内モデル形式です。")
         }
+        let isFloat16 = header.dtype == "float16"
         cycle = header.cycle
+        displayName = header.name
         config = header.config
         var offset = 12 + headerLength
         var loaded: [String: [Float]] = [:]
         for tensor in header.tensors {
             let count = tensor.shape.reduce(1, *)
-            let byteCount = count * MemoryLayout<Float>.size
+            let byteCount = count * (isFloat16 ? 2 : MemoryLayout<Float>.size)
             guard offset + byteCount <= data.count else {
                 throw fail("端末内モデルが壊れています（\(tensor.name)）。")
             }
             var values = [Float](repeating: 0, count: count)
-            _ = values.withUnsafeMutableBytes { dst in
-                data.copyBytes(to: dst, from: offset..<(offset + byteCount))
+            if isFloat16 {
+                var halves = [UInt16](repeating: 0, count: count)
+                _ = halves.withUnsafeMutableBytes { dst in
+                    data.copyBytes(to: dst, from: offset..<(offset + byteCount))
+                }
+                for i in 0..<count {
+                    values[i] = Float(Float16(bitPattern: halves[i]))
+                }
+            } else {
+                _ = values.withUnsafeMutableBytes { dst in
+                    data.copyBytes(to: dst, from: offset..<(offset + byteCount))
+                }
             }
             loaded[tensor.name] = values
             offset += byteCount

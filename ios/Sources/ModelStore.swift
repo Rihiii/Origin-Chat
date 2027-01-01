@@ -11,6 +11,14 @@ enum ORIGINModelStore {
     static let catalogURL = URL(string:
         "https://github.com/Rihiii/Origin-Chat/blob/main/docs/models.md")!
     private static let cycleKey = "origin.ondevice.cycle"
+    private static let nameKey = "origin.ondevice.name"
+
+    /// Display name of the selected model (e.g. "ORIGIN ASTER 3.76"
+    /// for 30M models), nil for plain cycle-number models.
+    static var selectedName: String? {
+        get { UserDefaults.standard.string(forKey: nameKey) }
+        set { UserDefaults.standard.set(newValue, forKey: nameKey) }
+    }
 
     static var selectedCycle: Int {
         get {
@@ -35,9 +43,18 @@ enum ORIGINModelStore {
 
     private struct Manifest: Decodable {
         struct Entry: Decodable {
+            struct Part: Decodable {
+                let file: String
+                let size: Int
+                let sha256: String
+            }
             let cycle: Int
+            let name: String?
             let size: Int
             let sha256: String
+            // Large models (ORIGIN ASTER 30M) are split into parts
+            // because a single file exceeds GitHub API limits.
+            let parts: [Part]?
         }
         let models: [Entry]
     }
@@ -69,17 +86,34 @@ enum ORIGINModelStore {
         }
         if let cached = cachedData(cycle: cycle),
            cached.count == entry.size, sha256Hex(cached) == entry.sha256 {
+            selectedName = entry.name
             return cached
         }
-        let url = URL(string: "https://raw.githubusercontent.com/Rihiii/Origin-Chat/main/models/origin-ondevice-cycle\(cycle).bin")!
-        let (data, response) = try await URLSession.shared.data(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw fail("第\(cycle)モデルのダウンロードに失敗しました。")
+        var data = Data()
+        if let parts = entry.parts, !parts.isEmpty {
+            for part in parts {
+                let url = URL(string: "https://raw.githubusercontent.com/Rihiii/Origin-Chat/main/models/\(part.file)")!
+                let (partData, response) = try await URLSession.shared.data(from: url)
+                guard (response as? HTTPURLResponse)?.statusCode == 200,
+                      partData.count == part.size,
+                      sha256Hex(partData) == part.sha256 else {
+                    throw fail("第\(cycle)モデルのダウンロードに失敗しました。")
+                }
+                data.append(partData)
+            }
+        } else {
+            let url = URL(string: "https://raw.githubusercontent.com/Rihiii/Origin-Chat/main/models/origin-ondevice-cycle\(cycle).bin")!
+            let (whole, response) = try await URLSession.shared.data(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw fail("第\(cycle)モデルのダウンロードに失敗しました。")
+            }
+            data = whole
         }
         guard data.count == entry.size, sha256Hex(data) == entry.sha256 else {
             throw fail("ダウンロードした第\(cycle)モデルが壊れています（SHA-256不一致）。")
         }
         try data.write(to: cachedURL(cycle: cycle), options: .atomic)
+        selectedName = entry.name
         return data
     }
 }
