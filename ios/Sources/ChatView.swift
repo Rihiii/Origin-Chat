@@ -147,6 +147,7 @@ struct ChatView: View {
     @State private var showAttachmentMenu = false
     @State private var showVoiceNotice = false
     @State private var apiError: String?
+    @State private var conversationID = UUID()
     @FocusState private var inputFocused: Bool
 
     private let pageBackground = Color(red: 0.025, green: 0.075, blue: 0.085)
@@ -163,6 +164,7 @@ struct ChatView: View {
             composer
         }
         .sheet(isPresented: $showSidebar) { sidebar }
+        .task { await HistorySync.flush() }
         .sheet(isPresented: $showSettings) {
             APISettingsView(baseURL: $apiBaseURL, apiKey: $apiKey)
         }
@@ -264,6 +266,7 @@ struct ChatView: View {
 
                 Button {
                     messages.removeAll()
+                    conversationID = UUID()
                     draft = ""
                     inputFocused = false
                 } label: {
@@ -638,6 +641,7 @@ struct ChatView: View {
             List {
                 Button {
                     messages.removeAll()
+                    conversationID = UUID()
                     draft = ""
                     inputFocused = false
                     showSidebar = false
@@ -678,6 +682,8 @@ struct ChatView: View {
         guard !value.isEmpty, !isSending else { return }
 
         messages.append(ChatMessage(role: "user", content: value))
+        HistorySync.record(conversationID: conversationID, role: "user", content: value,
+                           modelCycle: ORIGINModelStore.selectedCycle, modelName: model.rawValue)
         draft = ""
         inputFocused = false
         isSending = true
@@ -690,9 +696,10 @@ struct ChatView: View {
                     try OnDeviceEngine.reply(history: history)
                 }.value
                 let text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
-                messages.append(ChatMessage(
-                    role: "assistant",
-                    content: text.isEmpty ? "うまく答えられませんでした。もう一度聞いてみてください。" : text))
+                let replyText = text.isEmpty ? "うまく答えられませんでした。もう一度聞いてみてください。" : text
+                messages.append(ChatMessage(role: "assistant", content: replyText))
+                HistorySync.record(conversationID: conversationID, role: "assistant", content: replyText,
+                                   modelCycle: ORIGINModelStore.selectedCycle, modelName: model.rawValue)
             } catch {
                 apiError = error.localizedDescription
             }
@@ -827,6 +834,8 @@ private struct APISettingsView: View {
     @State private var currentCycle = ORIGINModelStore.selectedCycle
     @State private var modelStatus: String?
     @State private var isDownloading = false
+    @State private var editedSupabaseURL = ""
+    @State private var editedAnonKey = ""
 
     var body: some View {
         NavigationStack {
@@ -846,6 +855,17 @@ private struct APISettingsView: View {
                         Text(modelStatus).font(.footnote).foregroundStyle(.secondary)
                     }
                     Text("番号を入力すると、そのモデルをダウンロードして以降の生成に使います。ダウンロード済みは再利用されます。同梱の第154は初期値です。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("履歴保存（Supabase）") {
+                    TextField("https://wxwcirlohijvzsxyrwpt.supabase.co", text: $editedSupabaseURL)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        .autocorrectionDisabled()
+                    SecureField("anon key（公開用キー）", text: $editedAnonKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Text("会話履歴をSupabaseへ保存し、学習の振り返りに使います。anon keyは保存のみ可能で、履歴を読むことはできません。シークレットキーは入れないでください。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("ORIGIN API") {
@@ -874,6 +894,9 @@ private struct APISettingsView: View {
                         baseURL = editedURL.trimmingCharacters(in: .whitespacesAndNewlines)
                         apiKey = editedKey.trimmingCharacters(in: .whitespacesAndNewlines)
                         APIKeychain.save(apiKey)
+                        HistorySync.supabaseURL = editedSupabaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                        HistorySync.anonKey = editedAnonKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                        Task { await HistorySync.flush() }
                         dismiss()
                     }
                 }
@@ -883,6 +906,8 @@ private struct APISettingsView: View {
                 editedKey = apiKey
                 currentCycle = ORIGINModelStore.selectedCycle
                 cycleText = String(currentCycle)
+                editedSupabaseURL = HistorySync.supabaseURL
+                editedAnonKey = HistorySync.anonKey
             }
         }
     }
