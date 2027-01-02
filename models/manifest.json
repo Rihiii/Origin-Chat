@@ -1832,6 +1832,50 @@
     "勉強を続けるにはどうすればいい？": "ありがとうございます。どういたしまして。",
     "AIって何？": "日本語で会話したり、質問に答えたりできます。"
    }
+  },
+  {
+   "cycle": 379,
+   "name": "ORIGIN ASTER 3.79",
+   "selection": 61.47,
+   "quality": 68.14,
+   "loss": 3.477,
+   "baseline_collapse": 0.0,
+   "api_collapse": 0.0,
+   "size": 61881540,
+   "sha256": "e6c4ee8d400b83333341d9983c3e65ce22c29a60b184527b58ba1a59d7ab34d1",
+   "note": "30m mastery維持 intent_contrast seed74 epochs10。baseline/api_like崩壊率とも0.0、回帰安定率0.683（挨拶・能力1.0、自己紹介0.6、相談0.6、質問0.5）、capability_answer_rate0.833、相談聞き返し・アドバイス各0.625。弱点: 上限到達率baseline0.3、初見率0.111、未学習挨拶0.2、謝罪0.0。定性: あなたは誰ですか？→私の名前はORIGINです。/ こんにちは→こんにちは。今日はどんな？ / 何ができますか？→質問に答えたり、話を聞いたりできます。",
+   "parts": [
+    {
+     "file": "origin-ondevice-cycle379.bin.part1",
+     "size": 16777216,
+     "sha256": "c840e004ab45c90cc3be85f7ffb27413bb610f62d466a32c6d9a4e88b51b8bd3"
+    },
+    {
+     "file": "origin-ondevice-cycle379.bin.part2",
+     "size": 16777216,
+     "sha256": "d2f3f9d64e7dc91450ff5f369dd8fb4516e7a4f8ff934a88f9c49e64c1f4f899"
+    },
+    {
+     "file": "origin-ondevice-cycle379.bin.part3",
+     "size": 16777216,
+     "sha256": "aaa5fdb4137524144074d83182494638de00b183cbe2f30030a67621c2d665d0"
+    },
+    {
+     "file": "origin-ondevice-cycle379.bin.part4",
+     "size": 11549892,
+     "sha256": "5906999e7dfd3a9fd2dc4f2fe0c1e25facaba6933aea498a850210f9d1c05cba"
+    }
+   ],
+   "qa": {
+    "あなたは誰ですか？": "私の名前はORIGINです。",
+    "こんにちは": "こんにちは。今日はどんな？",
+    "何ができますか？": "質問に答えたり、話を聞いたりできます。",
+    "最近つらいんだよね、、": "それはつらいですね。何があったのか、よかったら教えてください。",
+    "なぜ空は青いの？": "太陽の光が空気に届きやすいですね。",
+    "どうして雨が降るの？": "どんな場所ですか？",
+    "勉強を続けるにはどうすればいい？": "いいえ、あなたのことを考えましょう。",
+    "AIって何？": "AIGINは、AIアシスタントを作成するために使われる。"
+   }
   }
  ]
 }
